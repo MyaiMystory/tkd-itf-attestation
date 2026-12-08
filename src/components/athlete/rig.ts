@@ -29,7 +29,9 @@ function unb64(s: string): ArrayBuffer {
   return out.buffer;
 }
 
-const COLORS = { cloth: '#f5f3ee', hair: '#2b2019', belt: '#141414' };
+const COLORS = { cloth: '#f5f3ee', hair: '#2b2019', belt: '#141414', trim: '#151515' };
+/** height of the black band on the jacket hem, metres */
+const HEM = 0.055;
 const HL = new THREE.Color('#e0262d');
 
 export interface AthletePart { mesh: THREE.SkinnedMesh; region: Region; mat: string }
@@ -103,6 +105,17 @@ export function createAthlete(): Athlete {
     for (let i = 0; i < jw.length; i++) w[i] = jw[i] / 255;
     g.setAttribute('skinWeight', new THREE.BufferAttribute(w, 4));
     const col = 'col' in p ? (p as { col: string }).col : null;
+    let hemTop: number | null = null;
+    if (!col && p.name === 'jacket') {
+      // ITF dan dobok: the jacket hem carries a black band (reference photos in the project files).
+      // Coloured per pixel from the rest-pose height, so the edge stays straight on a coarse mesh.
+      let minY = Infinity;
+      for (let i = 1; i < pos.length; i += 3) minY = Math.min(minY, pos[i]);
+      const ry = new Float32Array(pos.length / 3);
+      for (let i = 0; i < ry.length; i++) ry[i] = pos[i * 3 + 1];
+      g.setAttribute('restY', new THREE.BufferAttribute(ry, 1));
+      hemTop = minY + HEM;
+    }
     if (col) {
       const c = new Uint8Array(unb64(col));
       const cf = new Float32Array(c.length);
@@ -117,6 +130,14 @@ export function createAthlete(): Athlete {
       metalness: 0,
       side: p.mat === 'cloth' ? THREE.DoubleSide : THREE.FrontSide,
     });
+    if (hemTop !== null) {
+      const top = hemTop.toFixed(4), trim = new THREE.Color(COLORS.trim);
+      const tv = `vec3(${trim.r.toFixed(4)}, ${trim.g.toFixed(4)}, ${trim.b.toFixed(4)})`;
+      m.onBeforeCompile = (sh) => {
+        sh.vertexShader = 'attribute float restY;\nvarying float vRestY;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvRestY = restY;');
+        sh.fragmentShader = 'varying float vRestY;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\nif (vRestY < ${top}) diffuseColor.rgb = ${tv};`);
+      };
+    }
     const mesh = new THREE.SkinnedMesh(g, m);
     mesh.name = p.name;
     mesh.castShadow = p.mat !== 'eye';
