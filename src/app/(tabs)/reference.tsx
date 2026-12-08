@@ -13,10 +13,10 @@ import { F, R, shadow, useStyles, useTheme, type Palette } from '../../lib/theme
 
 // Black-belt degrees. ITF titles: 1–3 Boosabum (assistant instructor), 4–6 Sabum (instructor), 7–8 Sahyun (master), 9 Saseong (grandmaster).
 const DAN_TITLE = [
-  { uk: 'Чорний пояс · Бусабум (помічник інструктора)', en: 'Black belt · Boosabum (assistant instructor)' },
-  { uk: 'Чорний пояс · Сабум (інструктор)', en: 'Black belt · Sabum (instructor)' },
-  { uk: 'Чорний пояс · Сахьон (майстер)', en: 'Black belt · Sahyun (master)' },
-  { uk: 'Чорний пояс · Сасонг (гросмайстер)', en: 'Black belt · Saseong (grandmaster)' },
+  { uk: 'Бусабум (помічник інструктора)', en: 'Boosabum (assistant instructor)' },
+  { uk: 'Сабум (інструктор)', en: 'Sabum (instructor)' },
+  { uk: 'Сахьон (майстер)', en: 'Sahyun (master)' },
+  { uk: 'Сасонг (гросмайстер)', en: 'Saseong (grandmaster)' },
 ];
 const DANS = Array.from({ length: 9 }, (_, i) => ({ dan: i + 1, title: DAN_TITLE[i < 3 ? 0 : i < 6 ? 1 : i < 8 ? 2 : 3] }));
 
@@ -45,7 +45,7 @@ export default function Reference() {
           </View>
           <View style={{ flex: 1, gap: 2 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Text style={st.tulN}>{x.name}{UK_TUL[x.name] ? <Text style={st.tulUk}>{` (${UK_TUL[x.name]})`}</Text> : null}</Text>
+              <Text style={st.tulN}>{x.name}{UK_TUL[x.name] ? <Text style={st.tulUk}>{` (${UK_TUL[x.name].replace(/-/g, '\u2011')})`}</Text> : null}</Text>
               {x.moves ? <View style={st.moves}><Text style={st.movesT}>{x.moves} {t({ uk: 'рух.', en: 'moves' })}</Text></View> : null}
             </View>
             {x.meaning || DAN_TUL_MEANING[x.name] ? <P small mute>{t(x.meaning ?? DAN_TUL_MEANING[x.name])}</P> : null}

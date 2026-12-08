@@ -144,7 +144,7 @@ export function Belt({ gup, dan, w = 34, h = 12 }: { gup: number; dan?: number; 
   if (dan) {
     const bw = Math.max(2, h / 5);
     return (
-      <View style={[st.belt, { width: w, height: h, backgroundColor: '#141414', flexDirection: 'row', justifyContent: 'flex-end', gap: Math.max(1.5, bw * 0.7), paddingRight: h * 0.5 }]}>
+      <View style={[st.belt, { width: w, height: h, backgroundColor: '#141414', borderWidth: StyleSheet.hairlineWidth, borderColor: '#8a8a8a', flexDirection: 'row', justifyContent: 'flex-end', gap: Math.max(1.5, bw * 0.7), paddingRight: h * 0.5 }]}>
         {Array.from({ length: dan }, (_, i) => <View key={i} style={{ width: bw, height: '100%', backgroundColor: '#d4a72c' }} />)}
       </View>
     );
