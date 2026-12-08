@@ -2,12 +2,15 @@ import { useEffect, useRef } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { useTabBarHidden } from '../lib/chrome';
+import { FEATURES } from '../lib/features';
 import { tap } from '../lib/feedback';
 import { F, R, shadow, useStyles, useTheme, type Palette } from '../lib/theme';
 import { Glass, Icon, type IconName } from './ui';
 
 const ICONS: Record<string, [IconName, IconName]> = {
-  index: ['body', 'body-outline'],
+  index: ['today', 'today-outline'],
+  atlas: ['body', 'body-outline'],
+  trainer: ['videocam', 'videocam-outline'],
   quiz: ['school', 'school-outline'],
   reference: ['book', 'book-outline'],
   progress: ['trophy', 'trophy-outline'],
@@ -28,9 +31,9 @@ export default function TabBar({ state, descriptors, navigateToTab, insets }: Bo
     >
       <Glass radius={R.pill} intensity={60} style={st.bar}>
         <View style={st.row}>
-          {state.routes.map((r, i) => (
+          {state.routes.map((r, i) => (r.name === 'trainer' && !FEATURES.trainer ? null : (
             <Tab key={r.key} name={r.name} label={String(descriptors[r.key]?.options.title ?? r.name)} active={state.index === i} onPress={() => { tap(); navigateToTab(r.key); }} />
-          ))}
+          )))}
         </View>
       </Glass>
     </Animated.View>
@@ -46,7 +49,7 @@ function Tab({ name, label, active, onPress }: { name: string; label: string; ac
   }, [active, v]);
   const [on, offI] = ICONS[name] ?? ['ellipse', 'ellipse-outline'];
   return (
-    <Pressable accessibilityRole="tab" accessibilityState={{ selected: active }} accessibilityLabel={label} onPress={onPress} style={[st.tab, { flexGrow: active ? 1.9 : 1 }]}>
+    <Pressable accessibilityRole="tab" accessibilityState={{ selected: active }} accessibilityLabel={label} onPress={onPress} style={[st.tab, { flexGrow: active ? 2.2 : 1 }]}>
       <Animated.View style={[st.pill, { backgroundColor: v.interpolate({ inputRange: [0, 1], outputRange: [c.red + '00', c.red] }) }]}>
         <Icon name={active ? on : offI} size={22} color={active ? '#fff' : c.mute} />
         {active ? <Text numberOfLines={1} style={st.label}>{label}</Text> : null}

@@ -43,3 +43,9 @@ export function speak(text: string, lang: Lang) {
   Speech.speak(text, { language: lang === 'uk' ? 'uk-UA' : 'en-US', rate: 1.0 });
 }
 export const stopSpeaking = () => Speech.stop();
+
+/** Pronounce a Korean term. Uses hangul when we have it, so the system Korean voice reads it properly. */
+export function speakKorean(text: string) {
+  Speech.stop();
+  Speech.speak(text, { language: 'ko-KR', rate: 0.8 });
+}

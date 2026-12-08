@@ -20,8 +20,10 @@ export interface Progress {
   answered: number;
   /** mock gradings passed */
   passed: number;
+  /** question id -> 1 if the last answer was correct, 0 if wrong */
+  seen: Record<string, 0 | 1>;
 }
-const EMPTY: Progress = { cat: {}, wrong: [], exams: [], xp: 0, days: 0, lastDay: null, bestStreak: 0, log: {}, answered: 0, passed: 0 };
+const EMPTY: Progress = { cat: {}, wrong: [], exams: [], xp: 0, days: 0, lastDay: null, bestStreak: 0, log: {}, answered: 0, passed: 0, seen: {} };
 
 export const loadProgress = async (): Promise<Progress> => ({ ...EMPTY, ...(await load<Partial<Progress>>('progress', {})) });
 export const resetProgress = () => save('progress', EMPTY);
@@ -39,6 +41,7 @@ export async function recordAnswer(id: string, cat: string, ok: boolean, xp = 0,
   const w = new Set(p.wrong);
   if (ok) w.delete(id); else w.add(id);
   p.wrong = [...w];
+  p.seen = { ...p.seen, [id]: ok ? 1 : 0 };
   p.xp += xp;
   p.bestStreak = Math.max(p.bestStreak, combo);
   p.answered += 1;
@@ -101,4 +104,18 @@ export function badges(p: Progress): Badge[] {
     { id: 'hundred', icon: 'barbell', name: { uk: '100 відповідей', en: '100 answers' }, hint: { uk: 'Дайте 100 відповідей', en: 'Give 100 answers' }, done: p.answered >= 100 },
     { id: 'lvl5', icon: 'star', name: { uk: 'Рівень 5', en: 'Level 5' }, hint: { uk: 'Досягніть 5 рівня', en: 'Reach level 5' }, done: lv >= 5 },
   ];
+}
+
+/** Add XP earned outside quizzes (flashcards). */
+export async function addXp(xp: number): Promise<void> {
+  const p = await loadProgress();
+  p.xp += xp;
+  const today = dayKey();
+  p.log = { ...p.log, [today]: (p.log[today] ?? 0) + xp };
+  if (p.lastDay !== today) {
+    const y = new Date(); y.setDate(y.getDate() - 1);
+    p.days = p.lastDay === dayKey(y) ? p.days + 1 : 1;
+    p.lastDay = today;
+  }
+  await save('progress', p);
 }
