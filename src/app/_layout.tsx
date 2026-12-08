@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SettingsProvider, useSettings } from '../lib/settings';
+import { SocialProvider } from '../lib/social';
 import { ThemeProvider, useTheme } from '../lib/theme';
 
 function Themed() {
@@ -27,7 +28,9 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <SettingsProvider>
-        <WithTheme />
+        <SocialProvider>
+          <WithTheme />
+        </SocialProvider>
       </SettingsProvider>
     </SafeAreaProvider>
   );

@@ -18,7 +18,8 @@ export default function TabsLayout() {
       {/* The 3D trainer is parked: the screen stays in the code but is hidden from the tab bar (see lib/features.ts). */}
       <Tabs.Screen name="trainer" options={{ title: t({ uk: 'Тренажер', en: 'Trainer' }), href: FEATURES.trainer ? undefined : null }} />
       <Tabs.Screen name="reference" options={{ title: t({ uk: 'Довідник', en: 'Reference' }) }} />
-      <Tabs.Screen name="progress" options={{ title: t({ uk: 'Прогрес', en: 'Progress' }) }} />
+      <Tabs.Screen name="league" options={{ title: t({ uk: 'Ліга', en: 'League' }) }} />
+      <Tabs.Screen name="progress" options={{ title: t({ uk: 'Профіль', en: 'Profile' }) }} />
     </Tabs>
   );
 }

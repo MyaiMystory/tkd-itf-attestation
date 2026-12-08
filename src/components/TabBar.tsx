@@ -13,7 +13,8 @@ const ICONS: Record<string, [IconName, IconName]> = {
   trainer: ['videocam', 'videocam-outline'],
   quiz: ['school', 'school-outline'],
   reference: ['book', 'book-outline'],
-  progress: ['trophy', 'trophy-outline'],
+  league: ['trophy', 'trophy-outline'],
+  progress: ['person-circle', 'person-circle-outline'],
 };
 
 /** Floating frosted-glass tab bar; the active tab expands into a red pill with its label. */
@@ -49,7 +50,7 @@ function Tab({ name, label, active, onPress }: { name: string; label: string; ac
   }, [active, v]);
   const [on, offI] = ICONS[name] ?? ['ellipse', 'ellipse-outline'];
   return (
-    <Pressable accessibilityRole="tab" accessibilityState={{ selected: active }} accessibilityLabel={label} onPress={onPress} style={[st.tab, { flexGrow: active ? 2.2 : 1 }]}>
+    <Pressable accessibilityRole="tab" accessibilityState={{ selected: active }} accessibilityLabel={label} onPress={onPress} style={[st.tab, { flexGrow: active ? 3 : 1 }]}>
       <Animated.View style={[st.pill, { backgroundColor: v.interpolate({ inputRange: [0, 1], outputRange: [c.red + '00', c.red] }) }]}>
         <Icon name={active ? on : offI} size={22} color={active ? '#fff' : c.mute} />
         {active ? <Text numberOfLines={1} style={st.label}>{label}</Text> : null}

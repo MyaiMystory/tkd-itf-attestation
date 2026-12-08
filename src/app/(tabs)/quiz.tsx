@@ -12,6 +12,8 @@ import { DAILY_GOAL, EXAM_PASS_XP, levelOf, loadProgress, rankOf, recordAnswer, 
 import { loadCards, stats as cardStats } from '../../lib/cards';
 import { buildQuiz, CAT_ICON, EXAM_SECONDS, PASS_PCT, poolFor, starsFor, type QuizItem, type QuizKind } from '../../lib/quiz';
 import { useSettings } from '../../lib/settings';
+import { getDuel, profilesByIds, submitDuel, useSocial, type Duel, type Profile as SocialProfile } from '../../lib/social';
+import { Avatar, ShareSheet } from '../../components/social';
 import { F, R, shadow, useStyles, useTheme, type Palette } from '../../lib/theme';
 
 interface Run {
@@ -19,6 +21,8 @@ interface Run {
   combo: number; maxCombo: number; xp: number; xpBefore: number;
   /** mock grading only: timestamp when time runs out */
   endsAt?: number;
+  /** friend duel id (same questions for both players) */
+  duel?: string;
 }
 
 export default function Quiz() {
@@ -29,22 +33,30 @@ export default function Quiz() {
   const playing = !!run && run.n < run.items.length;
   useEffect(() => { setTabBarHidden(playing); return () => setTabBarHidden(false); }, [playing]);
 
-  const start = (kind: QuizKind, cat?: string, from: Progress | null = p) => {
-    const items = buildQuiz(kind, gup, { cat, wrong: from?.wrong ?? [], seen: from?.seen ?? {} });
-    if (items.length) setRun({ kind, cat, items, n: 0, answers: items.map(() => null), combo: 0, maxCombo: 0, xp: 0, xpBefore: from?.xp ?? 0, endsAt: kind === 'exam' ? Date.now() + EXAM_SECONDS * 1000 : undefined });
+  const start = (kind: QuizKind, cat?: string, from: Progress | null = p, duel?: { id: string; ids: string[] }) => {
+    const items = buildQuiz(kind, gup, { cat, wrong: from?.wrong ?? [], seen: from?.seen ?? {}, ids: duel?.ids });
+    if (items.length) setRun({ kind, cat, items, n: 0, answers: items.map(() => null), combo: 0, maxCombo: 0, xp: 0, xpBefore: from?.xp ?? 0, endsAt: kind === 'exam' ? Date.now() + EXAM_SECONDS * 1000 : undefined, duel: duel?.id });
   };
-  // Deep link from other tabs: /quiz?start=smart, /quiz?start=cat&cat=body …
-  const params = useLocalSearchParams<{ start?: QuizKind; cat?: string; n?: string }>();
+  // Deep link from other tabs: /quiz?start=smart, /quiz?start=cat&cat=body, /quiz?start=duel&duel=<id> …
+  const params = useLocalSearchParams<{ start?: QuizKind; cat?: string; n?: string; duel?: string }>();
   const handled = useRef<string | null>(null);
   useEffect(() => {
     if (!params.start || !params.n || handled.current === params.n) return;
     handled.current = params.n;
-    loadProgress().then((fresh) => { setP(fresh); start(params.start!, params.cat, fresh); });
-  }, [params.start, params.cat, params.n]); // eslint-disable-line react-hooks/exhaustive-deps
+    loadProgress().then(async (fresh) => {
+      setP(fresh);
+      if (params.start === 'duel') {
+        const d = params.duel ? await getDuel(params.duel).catch(() => null) : null;
+        if (d) start('duel', undefined, fresh, { id: d.id, ids: d.questions });
+        return;
+      }
+      start(params.start!, params.cat, fresh);
+    });
+  }, [params.start, params.cat, params.n, params.duel]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!run) return <Menu p={p} start={start} />;
   if (playing) return <Play run={run} setRun={setRun} />;
-  return <Result run={run} again={() => start(run.kind, run.cat)} exit={() => setRun(null)} />;
+  return <Result run={run} again={() => start(run.kind, run.cat)} exit={() => { setRun(null); if (run.duel) router.navigate('/league'); }} />;
 }
 
 /* ───────────── menu ───────────── */
@@ -288,10 +300,14 @@ function Result({ run, again, exit }: { run: Run; again: () => void; exit: () =>
   const title = run.kind === 'exam'
     ? (pass ? t({ uk: 'Теорію складено!', en: 'Theory passed!' }) : t({ uk: 'Ще трохи підготовки', en: 'A bit more practice' }))
     : stars >= 2 ? t({ uk: 'Чудова робота!', en: 'Great job!' }) : t({ uk: 'Тренування зараховано', en: 'Practice done' });
-  const mode = run.kind === 'exam' ? t({ uk: 'Екзамен на пояс', en: 'Belt exam' }) : run.kind === 'smart' ? t({ uk: 'Розумні 10', en: 'Smart 10' }) : run.kind === 'quick' ? t({ uk: 'Швидкі 10', en: 'Quick 10' }) : run.kind === 'wrong' ? t({ uk: 'Робота над помилками', en: 'Mistakes review' }) : t(CATEGORIES[run.cat ?? ''] ?? { uk: '', en: '' });
+  const [sharing, setSharing] = useState(false);
+  const { me } = useSocial();
+  const { gup } = useSettings();
+  const mode = run.kind === 'duel' ? t({ uk: 'Дуель', en: 'Duel' }) : run.kind === 'exam' ? t({ uk: 'Екзамен на пояс', en: 'Belt exam' }) : run.kind === 'smart' ? t({ uk: 'Розумні 10', en: 'Smart 10' }) : run.kind === 'quick' ? t({ uk: 'Швидкі 10', en: 'Quick 10' }) : run.kind === 'wrong' ? t({ uk: 'Робота над помилками', en: 'Mistakes review' }) : t(CATEGORIES[run.cat ?? ''] ?? { uk: '', en: '' });
   return (
     <View style={{ flex: 1 }}>
       <Screen title={title} subtitle={mode}>
+        {run.duel ? <DuelOutcome id={run.duel} score={score} /> : null}
         <View style={{ alignItems: 'center', gap: 14, paddingVertical: 8 }}>
           <Ring value={pct / 100} size={200} stroke={18} color={pass ? c.ok : c.red}>
             <Text style={[st.ringV, { color: c.ink }]}>{pct}<Text style={st.ringP}>%</Text></Text>
@@ -315,8 +331,22 @@ function Result({ run, again, exit }: { run: Run; again: () => void; exit: () =>
           </View>
           <ProgressBar value={after.frac} color={c.gold} height={10} />
         </Card>
-        <Button icon="refresh" label={t({ uk: 'Ще раз', en: 'Again' })} onPress={again} />
-        <Button kind="secondary" label={t({ uk: 'До всіх тестів', en: 'All quizzes' })} onPress={exit} />
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          {!run.duel ? <Button style={{ flex: 1 }} icon="refresh" label={t({ uk: 'Ще раз', en: 'Again' })} onPress={again} /> : null}
+          <Button style={{ flex: 1 }} kind={run.duel ? 'primary' : 'secondary'} icon="share-social" label={t({ uk: 'Поділитись', en: 'Share' })} onPress={() => setSharing(true)} />
+        </View>
+        <Button kind="secondary" label={run.duel ? t({ uk: 'До ліги', en: 'To the league' }) : t({ uk: 'До всіх тестів', en: 'All quizzes' })} onPress={exit} />
+        <ShareSheet open={sharing} onClose={() => setSharing(false)}
+          message={t({ uk: `${mode}: ${pct}% (${score} з ${run.items.length}) у «ТКД ITF Атестація». Спробуй перевершити!`, en: `${mode}: ${pct}% (${score} of ${run.items.length}) in TKD ITF Grading. Can you beat it?` })}
+          data={{
+            name: me?.display_name ?? t({ uk: 'Таеквондист', en: 'Taekwon-do student' }), username: me?.username, avatar: me?.avatar_url, belt: me?.belt ?? gup,
+            eyebrow: mode, big: `${pct}%`, bigSub: `${score} ${t({ uk: 'з', en: 'of' })} ${run.items.length} · ${title}`, stars,
+            stats: [
+              { icon: 'flash', v: `+${run.xp}`, l: 'XP' },
+              { icon: 'flame', v: String(run.maxCombo), l: t({ uk: 'серія', en: 'combo' }) },
+              { icon: 'trophy', v: String(after.level), l: t({ uk: 'рівень', en: 'level' }) },
+            ],
+          }} />
         {missed.length > 0 && <H size="l" style={{ marginTop: 10 }}>{t({ uk: 'Розбір помилок', en: 'Review' })}</H>}
         {missed.map((it) => (
           <Card key={it.q.id} style={{ gap: 8 }}>
@@ -332,6 +362,39 @@ function Result({ run, again, exit }: { run: Run; again: () => void; exit: () =>
       </Screen>
       {stars >= 2 ? <Confetti /> : null}
     </View>
+  );
+}
+
+/** Submits my duel score and shows how I did against the opponent. */
+function DuelOutcome({ id, score }: { id: string; score: number }) {
+  const { t } = useSettings();
+  const { c } = useTheme();
+  const st = useStyles(mk);
+  const { me } = useSocial();
+  const [d, setD] = useState<Duel | null>(null);
+  const [o, setO] = useState<SocialProfile | null>(null);
+  useEffect(() => {
+    if (!me) return;
+    submitDuel(id, score).then(async (x) => {
+      setD(x);
+      const other = x.challenger === me.id ? x.opponent : x.challenger;
+      setO((await profilesByIds([other]))[other] ?? null);
+    }).catch(() => {});
+  }, [id, score, me]);
+  if (!d || !me) return null;
+  const mine = d.challenger === me.id ? d.challenger_score : d.opponent_score;
+  const theirs = d.challenger === me.id ? d.opponent_score : d.challenger_score;
+  const res = theirs === null ? null : (mine ?? 0) > theirs ? 'win' : (mine ?? 0) < theirs ? 'loss' : 'draw';
+  return (
+    <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: res === 'win' ? c.okSoft : res === 'loss' ? c.redSoft : c.card }}>
+      <Avatar name={me.display_name} url={me.avatar_url} size={44} seed={me.username} />
+      <View style={{ flex: 1, alignItems: 'center' }}>
+        <Text style={st.duelScore}>{mine ?? score} : {theirs ?? '?'}</Text>
+        <P small mute>{res === null ? t({ uk: `Чекаємо, поки зіграє ${o?.display_name.split(' ')[0] ?? 'суперник'}`, en: `Waiting for ${o?.display_name.split(' ')[0] ?? 'opponent'} to play` })
+          : res === 'win' ? t({ uk: 'Перемога! 🏆', en: 'You won! 🏆' }) : res === 'loss' ? t({ uk: 'Цього разу суперник сильніший', en: 'Your opponent won this time' }) : t({ uk: 'Нічия', en: 'Draw' })}</P>
+      </View>
+      <Avatar name={o?.display_name ?? '?'} url={o?.avatar_url} size={44} seed={o?.username} />
+    </Card>
   );
 }
 
@@ -403,6 +466,7 @@ const mk = (c: Palette, dark: boolean) => StyleSheet.create({
   xpT: { fontFamily: F.bold, fontSize: 14, color: '#1A1300' },
   fbBtn: { minHeight: 58, borderRadius: R.pill, alignItems: 'center', justifyContent: 'center', marginTop: 6 },
   fbBtnT: { fontFamily: F.bold, fontSize: 17, color: dark ? '#000' : '#fff', letterSpacing: -0.2 },
+  duelScore: { fontFamily: F.display, fontSize: 30, color: c.ink, letterSpacing: -1 },
   ringV: { fontFamily: F.display, fontSize: 64, lineHeight: 70, letterSpacing: -3 },
   ringP: { fontSize: 28, letterSpacing: 0 },
   stat: { flex: 1, backgroundColor: c.card, borderRadius: R.lg, padding: 16, gap: 4, ...shadow(c, dark, 0.6) },
