@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { BODY_ZONES, BodyArt, StanceArt, ToolArt, TOOL_KIND, toolView } from '../../components/art';
+import { BODY_ZONES, BodyArt, StanceArt, StanceFigure, ToolArt, TOOL_KIND, hasStanceImage, toolView } from '../../components/art';
 import { Card, FadeIn, Icon, P, Press, Screen, Segmented } from '../../components/ui';
 import { EXTRA_TERMS, HANGUL, STANCES } from '../../content/extra';
 import { TERMS } from '../../content/reference';
@@ -90,14 +90,17 @@ export default function Atlas() {
   } else {
     body = (
       <>
-        <P small mute>{t({ uk: 'Відбитки стоп, спортсмен дивиться вгору. Відсотки показують розподіл ваги; бліда стопа з червоною плямою означає, що на підлозі лише подушечка або стопа піднята.', en: 'Footprints, the athlete faces up. Percentages show the weight split; a faded foot with a red spot rests only on the ball or is raised.' })}</P>
+        <P small mute>{t({ uk: 'Спортсмен у стійці, поруч відбитки стоп (спортсмен дивиться вгору). Відсотки показують розподіл ваги; бліда стопа з червоною плямою означає, що на підлозі лише подушечка або стопа піднята.', en: 'The athlete in the stance, next to footprints (the athlete faces up). Percentages show the weight split; a faded foot with a red spot rests only on the ball or is raised.' })}</P>
         {STANCES.map((s) => {
           const e = dict[s.korean];
           if (!e) return null;
           return (
             <Card key={s.korean} style={st.stance}>
-              <View style={st.stanceArt}><StanceArt spec={s} size={132} /></View>
-              <View style={{ flex: 1, gap: 4 }}>
+              <View style={st.stanceArts}>
+                {hasStanceImage(s.korean) ? <StanceFigure korean={s.korean} height={230} /> : null}
+                <View style={st.stanceArt}><StanceArt spec={s} size={132} /></View>
+              </View>
+              <View style={{ gap: 4 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <Text style={[st.toolK, { flex: 1, fontSize: 19 }]}>{name(e)}</Text>
                   <Speak k={s.korean} />
@@ -150,7 +153,8 @@ const mk = (c: Palette, dark: boolean) => StyleSheet.create({
   toolM: { fontFamily: F.body, fontSize: 13, lineHeight: 17, color: c.mute, minHeight: 34 },
   toolFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 },
   toolV: { flex: 1, fontFamily: F.medium, fontSize: 12, color: c.mute },
-  stance: { flexDirection: 'row', gap: 12, padding: 14, alignItems: 'center' },
+  stance: { gap: 12, padding: 14 },
+  stanceArts: { flexDirection: 'row', gap: 12, alignItems: 'center', justifyContent: 'center' },
   stanceArt: { backgroundColor: c.cardAlt, borderRadius: R.md },
   act: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, borderRadius: R.pill },
   actT: { fontFamily: F.bold, fontSize: 15, color: '#fff', letterSpacing: -0.2 },

@@ -2,10 +2,10 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BODY_ZONES, BodyArt, StanceArt, ToolArt, TOOL_KIND } from '../components/art';
+import { BODY_ZONES, BodyArt, StanceArt, StanceFigure, ToolArt, TOOL_KIND, hasStanceImage } from '../components/art';
 import { Button, Confetti, Icon, P, Press, ProgressBar } from '../components/ui';
 import { STANCES } from '../content/extra';
-import { speakKorean } from '../lib/advisor';
+import { speakKorean, stopSpeaking } from '../lib/advisor';
 import { dueCards, grade, loadCards, type Deck, type Flash } from '../lib/cards';
 import { error as hapticError, success as hapticOk, tap } from '../lib/feedback';
 import { addXp } from '../lib/progress';
@@ -17,7 +17,7 @@ const XP_PER_CARD = 3;
 /** Flashcards with spaced repetition: tap to flip, swipe right if you know it, left if not. */
 export default function Cards() {
   const { deck = 'all' } = useLocalSearchParams<{ deck?: Deck }>();
-  const { t, gup, lang } = useSettings();
+  const { t, gup, lang, cardVoice, setCardVoice } = useSettings();
   const { c } = useTheme();
   const st = useStyles(mk);
   const insets = useSafeAreaInsets();
@@ -31,6 +31,9 @@ export default function Cards() {
   useEffect(() => { loadCards().then((s) => setQueue(dueCards(s, deck, gup, 12).slice(0, 20))); }, [deck, gup]);
   const card = queue?.[i];
   const done = !!queue && i >= queue.length;
+  // Auto-voicing: read each new card aloud when it appears (toggle in the top bar).
+  useEffect(() => { if (card && cardVoice) speakKorean(card.hangul ?? card.front.en); }, [card?.id, cardVoice]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { stopSpeaking(); }, []);
   useEffect(() => { if (done && known > 0) addXp(known * XP_PER_CARD); }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const turn = (to: boolean) => {
@@ -62,7 +65,7 @@ export default function Cards() {
   const art = (f: Flash) => {
     const k = f.front.en;
     const stance = STANCES.find((s) => s.korean === k);
-    if (stance) return <StanceArt spec={stance} size={150} />;
+    if (stance) return hasStanceImage(k) ? <StanceFigure korean={k} height={190} /> : <StanceArt spec={stance} size={150} />;
     if (TOOL_KIND[k]) return <ToolArt zone={k} size={130} />;
     if ((BODY_ZONES as readonly string[]).includes(k)) return <BodyArt zone={k} size={170} />;
     return null;
@@ -74,6 +77,9 @@ export default function Cards() {
         <Press onPress={() => router.back()} style={st.x} accessibilityLabel={t({ uk: 'Закрити', en: 'Close' })}><Icon name="close" size={26} color={c.mute} /></Press>
         <View style={{ flex: 1 }}><ProgressBar value={queue?.length ? Math.min(1, i / queue.length) : 0} height={14} color={c.blue} track={c.bg2} /></View>
         <Text style={st.count}>{queue ? `${Math.min(i + (done ? 0 : 1), queue.length)}/${queue.length}` : ''}</Text>
+        <Press onPress={() => { if (cardVoice) stopSpeaking(); setCardVoice(!cardVoice); }} style={st.x} accessibilityRole="switch" accessibilityState={{ checked: cardVoice }} accessibilityLabel={t({ uk: 'Озвучувати картки', en: 'Read cards aloud' })}>
+          <Icon name={cardVoice ? 'volume-high' : 'volume-mute'} size={24} color={cardVoice ? c.blue : c.mute} />
+        </Press>
       </View>
 
       {card ? (
