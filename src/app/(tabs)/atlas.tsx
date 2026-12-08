@@ -39,7 +39,7 @@ export default function Atlas() {
     body = (
       <>
         <Card style={st.bodyCard}>
-          <BodyArt zone={zone} size={330} />
+          <BodyArt zone={zone} size={400} />
           <View style={st.zoneList}>
             {BODY_ZONES.map((z) => dict[z] ? (
               <Press key={z} onPress={() => { setZone(z); say(z); }} accessibilityState={{ selected: zone === z }} style={[st.zone, zone === z && st.zoneOn]}>

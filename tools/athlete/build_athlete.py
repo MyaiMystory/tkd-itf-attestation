@@ -164,9 +164,7 @@ def subset(pos, src, T, keepT):
     T = T[keepT]; u = np.unique(T.ravel()); m = np.full(len(pos), -1); m[u] = np.arange(len(u))
     return pos[u], src[u], m[T]
 slv = sleeve[js][jt].sum(1) >= 2
-# below the belt the jacket is replaced by the longer skirt built further down
-lowT = jp[jt][:, :, 1].max(1) < waistY - 0.05
-add_part('jacket', 'body', 'cloth', *subset(jp, js, jt, ~slv & ~lowT))
+add_part('jacket', 'body', 'cloth', *subset(jp, js, jt, ~slv))
 add_part('sleeves', 'arms', 'cloth', *subset(jp, js, jt, slv))
 # collar band: smooth folded collar along the neck opening (hides the faceted cut)
 L_ = shell.last
@@ -347,37 +345,6 @@ bp = np.array(bp); bt = np.array(bt)
 # belt skin: rigid to root/spine05 blend
 bw = np.zeros((len(bp), nb)); bw[:, bi['root']] = 0.7; bw[:, bi['spine05']] = 0.3
 add_part('belt', 'body', 'belt', bp, None, bt, weights=bw)
-# ---- jacket skirt: the ITF dobok jacket reaches mid-thigh (reference photos), so extend it below the
-# shell jacket (which ends at the crotch) with a loose tube around both legs. Its lower band is drawn black
-# by the shader in rig.ts (dan dobok hem trim).
-skTop = waistY - 0.03; skBot = crotchY - 0.19
-legP = P[body_v][~sleeve[body_v] & (vreg[body_v] != 'arms')]; NS = 64; rows = np.linspace(skTop, skBot, 14)
-skp = []; skw = []
-for r, y in enumerate(rows):
-    sl = legP[np.abs(legP[:, 1] - y) < 0.02]
-    c = np.array([0, y, np.median(sl[:, 2])])
-    t = (skTop - y) / (skTop - skBot)
-    rad = []
-    for a in np.linspace(0, 2 * np.pi, NS, endpoint=False):
-        d = np.array([np.sin(a), 0, np.cos(a)])
-        rad.append(np.percentile((sl - c) @ d, 99))
-    rad = np.array(rad)
-    for _ in range(6): rad = (np.roll(rad, 1) + rad + np.roll(rad, -1)) / 3
-    rad += 0.006 + 0.05 * t ** 0.8
-    for k, a in enumerate(np.linspace(0, 2 * np.pi, NS, endpoint=False)):
-        d = np.array([np.sin(a), 0, np.cos(a)]); q = c + d * rad[k]
-        skp.append(q)
-        w = np.zeros(nb); sd = 'L' if q[0] > 0 else 'R'
-        tl = np.clip((crotchY + 0.02 - y) / (crotchY + 0.02 - skBot), 0, 1)
-        lw = tl * 0.75 * np.clip(abs(q[0]) / 0.1, 0, 1)
-        w[bi['root']] = 1 - lw; w[bi['upperleg01.' + sd]] = lw * 0.6; w[bi['upperleg02.' + sd]] = lw * 0.4
-        skw.append(w)
-skt = []
-for r in range(len(rows) - 1):
-    for k in range(NS):
-        a = r * NS + k; b = r * NS + (k + 1) % NS; c_ = a + NS; d_ = b + NS
-        skt += [[a, c_, d_], [a, d_, b]]
-add_part('skirt', 'body', 'cloth', np.array(skp), None, np.array(skt), weights=np.array(skw))
 # ---- normals, weights, pack
 def b64(a): return base64.b64encode(np.ascontiguousarray(a).tobytes()).decode()
 lo = np.min([p['pos'].min(0) for p in parts], 0) - 0.01; hi = np.max([p['pos'].max(0) for p in parts], 0) + 0.01

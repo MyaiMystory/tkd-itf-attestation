@@ -11,42 +11,61 @@ export const BODY_ZONES = ['Mori', 'Ko', 'Tok', 'Mok', 'Pal', 'Palkup', 'Palmok'
 
 const SKIN = '#E7B894', SKIN_EDGE = '#C8936C';
 
-/**
- * Front view of the athlete in a dobok. The picture is a render of the app's own 3D model
- * (src/components/athlete); zone shapes are placed from the projected bone positions of that render.
- */
-const BODY_IMG = require('../../assets/atlas/body.png');
-const FIST_IMG: Record<string, number> = {
-  'Ap joomuk': require('../../assets/atlas/fist-ap.png'),
-  'Dung joomuk': require('../../assets/atlas/fist-dung.png'),
-  'Yop joomuk': require('../../assets/atlas/fist-yop.png'),
-};
+/** Front view of the athlete, the user's reference photo used as is; zones are overlaid on it. */
+const BODY_IMG = require('../../assets/atlas/body.jpg');
+const PH = { fist: require('../../assets/atlas/fist.jpg'), foot: require('../../assets/atlas/foot.jpg') };
 
+// Coordinates are in the photo crop's pixels (300 × 627); left/right pairs are listed explicitly.
 export function BodyArt({ zone, size = 260 }: { zone?: string | null; size?: number }) {
   const { c } = useTheme();
-  const hot = c.red, w = size * (1100 / 1600);
+  const hot = c.red, w = size * (300 / 627);
   const is = (z: string) => zone === z;
-  const both = (fn: (m: (x: number) => number, k: string) => React.ReactNode) => <>{fn((x) => x, 'l')}{fn((x) => 1100 - x, 'r')}</>;
-  const seg = (m: (x: number) => number, k: string, pts: [number, number][], sw: number) => (
-    <Path key={k} d={pts.map(([x, y], i) => `${i ? 'L' : 'M'}${m(x)},${y}`).join(' ')} stroke={hot} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+  const line = (k: string, pts: number[][], sw: number) => (
+    <Path key={k} d={pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x},${y}`).join(' ')} stroke={hot} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" fill="none" />
   );
   return (
-    <View style={{ width: w, height: size }}>
-      <Image source={BODY_IMG} style={{ width: w, height: size }} resizeMode="contain" />
-      <Svg width={w} height={size} viewBox="0 0 1100 1600" style={{ position: 'absolute', left: 0, top: 0 }} opacity={0.5}>
-        {is('Mori') ? <Ellipse cx={550} cy={122} rx={78} ry={96} fill={hot} /> : null}
-        {is('Ko') ? <Circle cx={550} cy={170} r={20} fill={hot} /> : null}
-        {is('Tok') ? <Ellipse cx={550} cy={222} rx={34} ry={16} fill={hot} /> : null}
-        {is('Mok') ? <Ellipse cx={550} cy={243} rx={42} ry={24} fill={hot} /> : null}
-        {is('Myong chi') ? <Circle cx={550} cy={540} r={36} fill={hot} /> : null}
-        {is('Habokbu') ? <Ellipse cx={550} cy={735} rx={80} ry={40} fill={hot} /> : null}
-        {is('Pal') ? both((m, k) => seg(m, k, [[720, 356], [864, 521], [1055, 690]], 84)) : null}
-        {is('Palmok') ? both((m, k) => seg(m, k, [[885, 540], [975, 610]], 72)) : null}
-        {is('Palkup') ? both((m, k) => <Circle key={k} cx={m(858)} cy={518} r={44} fill={hot} />) : null}
-        {is('Son') ? both((m, k) => <Circle key={k} cx={m(1052)} cy={688} r={46} fill={hot} />) : null}
-        {is('Dari') ? both((m, k) => seg(m, k, [[644, 800], [682, 1124], [716, 1480]], 120)) : null}
-        {is('Murup') ? both((m, k) => <Circle key={k} cx={m(682)} cy={1124} r={56} fill={hot} />) : null}
-        {is('Bal') ? both((m, k) => <Ellipse key={k} cx={m(722)} cy={1535} rx={56} ry={44} fill={hot} />) : null}
+    <View style={{ width: w, height: size, borderRadius: 18, overflow: 'hidden' }}>
+      <Image source={BODY_IMG} style={{ width: w, height: size }} resizeMode="cover" />
+      <Svg width={w} height={size} viewBox="0 0 300 627" style={{ position: 'absolute', left: 0, top: 0 }} opacity={0.5}>
+        {is('Mori') ? <Ellipse cx={146} cy={42} rx={30} ry={40} fill={hot} /> : null}
+        {is('Ko') ? <Circle cx={146} cy={55} r={6} fill={hot} /> : null}
+        {is('Tok') ? <Ellipse cx={146} cy={82} rx={13} ry={6} fill={hot} /> : null}
+        {is('Mok') ? <Ellipse cx={146} cy={97} rx={16} ry={8} fill={hot} /> : null}
+        {is('Myong chi') ? <Circle cx={146} cy={178} r={14} fill={hot} /> : null}
+        {is('Habokbu') ? <Ellipse cx={146} cy={286} rx={34} ry={14} fill={hot} /> : null}
+        {is('Pal') ? <>{line('a', [[72, 125], [55, 215], [45, 300]], 30)}{line('b', [[222, 125], [240, 215], [250, 300]], 30)}</> : null}
+        {is('Palkup') ? <><Circle cx={55} cy={215} r={16} fill={hot} /><Circle cx={240} cy={215} r={16} fill={hot} /></> : null}
+        {is('Palmok') ? <>{line('a', [[52, 238], [45, 282]], 24)}{line('b', [[243, 238], [250, 282]], 24)}</> : null}
+        {is('Son') ? <><Circle cx={45} cy={306} r={18} fill={hot} /><Circle cx={250} cy={306} r={18} fill={hot} /></> : null}
+        {is('Dari') ? <>{line('a', [[110, 335], [100, 450], [70, 585]], 46)}{line('b', [[195, 335], [220, 450], [245, 585]], 46)}</> : null}
+        {is('Murup') ? <><Circle cx={101} cy={440} r={19} fill={hot} /><Circle cx={220} cy={440} r={19} fill={hot} /></> : null}
+        {is('Bal') ? <><Ellipse cx={62} cy={605} rx={26} ry={12} fill={hot} /><Ellipse cx={255} cy={605} rx={26} ry={12} fill={hot} /></> : null}
+      </Svg>
+    </View>
+  );
+}
+
+/** Tools shown on close-ups of the same photo: [image, width, height, overlay shapes in image pixels]. */
+type Shape = ['e', number, number, number, number] | ['c', number, number, number];
+const PHOTO_TOOL: Record<string, [keyof typeof PH, number, number, Shape[]]> = {
+  'Ap joomuk': ['fist', 300, 300, [['e', 145, 240, 48, 14]]],
+  'Dung joomuk': ['fist', 300, 300, [['e', 224, 178, 12, 32]]],
+  'Yop joomuk': ['fist', 300, 300, [['e', 214, 240, 22, 12]]],
+  'Bal dung': ['foot', 300, 190, [['e', 160, 84, 52, 15]]],
+  'Yop bal dung': ['foot', 300, 190, [['e', 66, 110, 10, 18]]],
+  Balkut: ['foot', 300, 190, [['e', 112, 127, 46, 13]]],
+};
+function PhotoTool({ zone, size }: { zone: string; size: number }) {
+  const { c } = useTheme();
+  const [img, iw, ih, shapes] = PHOTO_TOOL[zone];
+  const w = size * 1.2, h = (w * ih) / iw;
+  return (
+    <View style={{ width: w, height: h, borderRadius: 14, overflow: 'hidden' }}>
+      <Image source={PH[img]} style={{ width: w, height: h }} />
+      <Svg width={w} height={h} viewBox={`0 0 ${iw} ${ih}`} style={{ position: 'absolute', left: 0, top: 0 }}>
+        {shapes.map((sh, i) => sh[0] === 'e'
+          ? <Ellipse key={i} cx={sh[1]} cy={sh[2]} rx={sh[3]} ry={sh[4]} fill={c.red} opacity={0.45} stroke={c.red} strokeWidth={3} />
+          : <Circle key={i} cx={sh[1]} cy={sh[2]} r={sh[3]} fill={c.red} opacity={0.45} stroke={c.red} strokeWidth={3} />)}
       </Svg>
     </View>
   );
@@ -72,7 +91,7 @@ export function ToolArt({ zone, size = 120 }: { zone: string; size?: number }) {
   const base = SKIN, hot = c.red, edge = SKIN_EDGE;
   const kind = TOOL_KIND[zone] ?? 'hand';
   if (kind === 'body') return <BodyArt zone={zone} size={size} />;
-  if (kind === 'fist') return <Image source={FIST_IMG[zone]} style={{ width: size * 1.25, height: size * 0.94 }} resizeMode="contain" />;
+  if (PHOTO_TOOL[zone]) return <PhotoTool zone={zone} size={size} />;
   if (kind === 'hand') {
     const fingers: [number, number, number][] = [[48, 26, 15], [65, 14, 15], [82, 22, 15], [99, 42, 14]]; // x, top y, width (index → little)
     return (
