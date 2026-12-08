@@ -1,7 +1,11 @@
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Belt, Card, Chip, FadeIn, Icon, P, Screen, gupLabel, type IconName } from '../../components/ui';
+import { DAN_TUL_MEANING, EXTRA_TERMS } from '../../content/extra';
 import { COUNTING, GUPS, TENETS, TERMS, TULS } from '../../content/reference';
+
+// Base glossary plus the extended terms; duplicates by Korean name are dropped.
+const ALL_TERMS = [...TERMS, ...EXTRA_TERMS.filter((e) => !TERMS.some((b) => b.korean.toLowerCase() === e.korean.toLowerCase()))];
 import { useSettings } from '../../lib/settings';
 import { F, R, shadow, useStyles, useTheme, type Palette } from '../../lib/theme';
 
@@ -33,13 +37,13 @@ export default function Reference() {
               <Text style={st.tulN}>{x.name}</Text>
               {x.moves ? <View style={st.moves}><Text style={st.movesT}>{x.moves} {t({ uk: 'рух.', en: 'moves' })}</Text></View> : null}
             </View>
-            {x.meaning ? <P small mute>{t(x.meaning)}</P> : null}
+            {x.meaning || DAN_TUL_MEANING[x.name] ? <P small mute>{t(x.meaning ?? DAN_TUL_MEANING[x.name])}</P> : null}
           </View>
         </Card>
       );
     });
   } else if (tab === 'terms') {
-    const f = TERMS.filter((x) => !q || `${x.term.uk} ${x.term.en} ${x.korean} ${x.meaning.uk} ${x.meaning.en}`.toLowerCase().includes(q.toLowerCase()));
+    const f = ALL_TERMS.filter((x) => !q || `${x.term.uk} ${x.term.en} ${x.korean} ${x.meaning.uk} ${x.meaning.en}`.toLowerCase().includes(q.toLowerCase()));
     body = (
       <>
         <View style={st.search}>
@@ -55,6 +59,7 @@ export default function Reference() {
             </View>
           )) : <P mute style={{ padding: 12 }}>{t({ uk: 'Нічого не знайдено', en: 'Nothing found' })}</P>}
         </Card>
+        <P small mute>{t({ uk: `${ALL_TERMS.length} термінів. Частину взято з Енциклопедії таеквон-до ген. Чой Хон Хі; написання кирилицею у клубах різниться, тож звіряйте з тренером.`, en: `${ALL_TERMS.length} terms. Some come from Gen. Choi Hong Hi’s Encyclopedia of Taekwon-Do; check spellings with your coach.` })}</P>
       </>
     );
   } else if (tab === 'tenets') {

@@ -1,21 +1,24 @@
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Card, Confetti, Eyebrow, FadeIn, H, Icon, P, Press, ProgressBar, Ring, Screen, type IconName } from '../../components/ui';
-import { QUESTIONS } from '../../content/questions';
+import { QUESTIONS } from '../../content/bank';
 import { CATEGORIES } from '../../content/reference';
 import { setTabBarHidden } from '../../lib/chrome';
 import { error as hapticError, success as hapticOk } from '../../lib/feedback';
 import { DAILY_GOAL, EXAM_PASS_XP, levelOf, loadProgress, rankOf, recordAnswer, recordExam, week, xpFor, type Progress } from '../../lib/progress';
-import { buildQuiz, CAT_ICON, PASS_PCT, poolFor, starsFor, type QuizItem, type QuizKind } from '../../lib/quiz';
+import { loadCards, stats as cardStats } from '../../lib/cards';
+import { buildQuiz, CAT_ICON, EXAM_SECONDS, PASS_PCT, poolFor, starsFor, type QuizItem, type QuizKind } from '../../lib/quiz';
 import { useSettings } from '../../lib/settings';
 import { F, R, shadow, useStyles, useTheme, type Palette } from '../../lib/theme';
 
 interface Run {
   kind: QuizKind; cat?: string; items: QuizItem[]; n: number; answers: (number | null)[];
   combo: number; maxCombo: number; xp: number; xpBefore: number;
+  /** mock grading only: timestamp when time runs out */
+  endsAt?: number;
 }
 
 export default function Quiz() {
@@ -26,10 +29,18 @@ export default function Quiz() {
   const playing = !!run && run.n < run.items.length;
   useEffect(() => { setTabBarHidden(playing); return () => setTabBarHidden(false); }, [playing]);
 
-  const start = (kind: QuizKind, cat?: string) => {
-    const items = buildQuiz(kind, gup, { cat, wrong: p?.wrong ?? [] });
-    if (items.length) setRun({ kind, cat, items, n: 0, answers: items.map(() => null), combo: 0, maxCombo: 0, xp: 0, xpBefore: p?.xp ?? 0 });
+  const start = (kind: QuizKind, cat?: string, from: Progress | null = p) => {
+    const items = buildQuiz(kind, gup, { cat, wrong: from?.wrong ?? [], seen: from?.seen ?? {} });
+    if (items.length) setRun({ kind, cat, items, n: 0, answers: items.map(() => null), combo: 0, maxCombo: 0, xp: 0, xpBefore: from?.xp ?? 0, endsAt: kind === 'exam' ? Date.now() + EXAM_SECONDS * 1000 : undefined });
   };
+  // Deep link from other tabs: /quiz?start=smart, /quiz?start=cat&cat=body …
+  const params = useLocalSearchParams<{ start?: QuizKind; cat?: string; n?: string }>();
+  const handled = useRef<string | null>(null);
+  useEffect(() => {
+    if (!params.start || !params.n || handled.current === params.n) return;
+    handled.current = params.n;
+    loadProgress().then((fresh) => { setP(fresh); start(params.start!, params.cat, fresh); });
+  }, [params.start, params.cat, params.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!run) return <Menu p={p} start={start} />;
   if (playing) return <Play run={run} setRun={setRun} />;
@@ -46,6 +57,8 @@ function Menu({ p, start }: { p: Progress | null; start: (k: QuizKind, cat?: str
   const best = Math.max(0, ...(p?.exams.filter((e) => e.gup === gup).map((e) => e.pct) ?? []));
   const days = p ? week(p) : [];
   const today = days.length ? days[6].xp : 0;
+  const [cards, setCards] = useState({ due: 0, fresh: 0, learned: 0, total: 0 });
+  useFocusEffect(useCallback(() => { loadCards().then((cs) => setCards(cardStats(cs, 'all', gup))); }, [gup]));
   const wd = lang === 'uk' ? ['Нд', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'] : ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
   return (
     <Screen title={t({ uk: 'Тести', en: 'Quizzes' })} subtitle={`${poolFor(gup).length} ${t({ uk: 'питань до вашої атестації', en: 'questions for your grading' })}`}>
@@ -75,25 +88,36 @@ function Menu({ p, start }: { p: Progress | null; start: (k: QuizKind, cat?: str
         <LinearGradient colors={['#FF4A5C', '#C3102B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={st.exam}>
           <Icon name="ribbon" size={190} color="#ffffff1c" style={st.examArt} />
           <View style={st.examTag}><Text style={st.examTagT}>{best > 0 ? `${t({ uk: 'Рекорд', en: 'Best' })} ${best}%` : t({ uk: 'Головний режим', en: 'Main mode' })}</Text></View>
-          <Text style={st.examT}>{t({ uk: 'Пробна\nатестація', en: 'Mock\ngrading' })}</Text>
+          <Text style={st.examT}>{t({ uk: 'Екзамен\nна пояс', en: 'Belt\nexam' })}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Text style={st.examS}>{t({ uk: `20 питань · прохідний ${PASS_PCT}%`, en: `20 questions · pass ${PASS_PCT}%` })}</Text>
+            <Text style={st.examS}>{t({ uk: `20 питань · ${EXAM_SECONDS / 60} хв · прохідний ${PASS_PCT}%`, en: `20 questions · ${EXAM_SECONDS / 60} min · pass ${PASS_PCT}%` })}</Text>
             <View style={st.examGo}><Icon name="arrow-forward" size={22} color="#C3102B" /></View>
           </View>
         </LinearGradient>
       </Press>
 
       <View style={{ flexDirection: 'row', gap: 12 }}>
-        <Tile icon="flash" bg={c.gold} fg="#1A1300" title={t({ uk: 'Швидкі 10', en: 'Quick 10' })} sub={t({ uk: '2 хвилини', en: '2 minutes' })} onPress={() => start('quick')} />
+        <Tile icon="sparkles" bg={c.gold} fg="#1A1300" title={t({ uk: 'Розумні 10', en: 'Smart 10' })} sub={t({ uk: 'Слабкі й нові', en: 'Weak and new' })} onPress={() => start('smart')} />
         <Tile icon="refresh" bg={c.blue} fg="#FFFFFF" title={t({ uk: 'Помилки', en: 'Mistakes' })}
           sub={wrong ? `${wrong} ${t({ uk: 'на повтор', en: 'to review' })}` : t({ uk: 'Поки немає', en: 'None yet' })}
           disabled={!wrong} onPress={() => start('wrong')} />
       </View>
 
+      <Press onPress={() => router.push({ pathname: '/cards', params: { deck: 'all' } })} style={st.cards}>
+        <View style={st.cardsIc}><Icon name="albums" size={24} color={c.blue} /></View>
+        <View style={{ flex: 1 }}>
+          <Text style={st.cardsT}>{t({ uk: 'Картки', en: 'Flashcards' })}</Text>
+          <Text style={st.cardsS}>{cards.due + Math.min(cards.fresh, 12) > 0
+            ? `${cards.due + Math.min(cards.fresh, 12)} ${t({ uk: 'на сьогодні', en: 'for today' })} · ${cards.learned}/${cards.total} ${t({ uk: 'вивчено', en: 'learned' })}`
+            : t({ uk: 'На сьогодні все повторено', en: 'All caught up for today' })}</Text>
+        </View>
+        <Icon name="chevron-forward" size={20} color={c.mute} />
+      </Press>
+
       <H size="l" style={{ marginTop: 10 }}>{t({ uk: 'Теми', en: 'Topics' })}</H>
       <View style={st.grid}>
         {Object.keys(CATEGORIES).map((k) => {
-          const n = QUESTIONS.filter((q) => q.cat === k).length;
+          const n = QUESTIONS.filter((q) => q.cat === k && q.minGup >= gup).length;
           if (!n) return null;
           const [ok, tot] = p?.cat[k] ?? [0, 0];
           const pct = tot ? ok / tot : 0;
@@ -134,6 +158,29 @@ function Play({ run, setRun }: { run: Run; setRun: (r: Run | null) => void }) {
   const st = useStyles(mk);
   const insets = useSafeAreaInsets();
   const it = run.items[run.n], a = run.answers[run.n];
+  const exam = run.kind === 'exam';
+  const [left, setLeft] = useState(() => (run.endsAt ? Math.max(0, Math.ceil((run.endsAt - Date.now()) / 1000)) : 0));
+  const live = useRef(run);
+  live.current = run;
+  const finish = (r: Run) => {
+    const nx = { ...r, n: r.items.length };
+    if (r.kind === 'exam') {
+      const pct = Math.round((r.answers.filter((v) => v === 0).length / r.items.length) * 100);
+      const bonus = pct >= PASS_PCT ? EXAM_PASS_XP : 0;
+      nx.xp += bonus;
+      recordExam(gup, pct, bonus);
+    }
+    setRun(nx);
+  };
+  useEffect(() => {
+    if (!run.endsAt) return;
+    const id = setInterval(() => {
+      const s = Math.max(0, Math.ceil((live.current.endsAt! - Date.now()) / 1000));
+      setLeft(s);
+      if (s <= 0) { clearInterval(id); finish(live.current); }
+    }, 500);
+    return () => clearInterval(id);
+  }, [run.endsAt]); // eslint-disable-line react-hooks/exhaustive-deps
   const shake = useRef(new Animated.Value(0)).current;
   const panel = useRef(new Animated.Value(0)).current;
   const [gain, setGain] = useState(0);
@@ -147,9 +194,15 @@ function Play({ run, setRun }: { run: Run; setRun: (r: Run | null) => void }) {
     const combo = ok ? run.combo + 1 : 0;
     const g = ok ? xpFor(combo) : 0;
     const answers = run.answers.slice(); answers[run.n] = o;
-    setRun({ ...run, answers, combo, maxCombo: Math.max(run.maxCombo, combo), xp: run.xp + g });
+    const after = { ...run, answers, combo, maxCombo: Math.max(run.maxCombo, combo), xp: run.xp + g };
+    setRun(after);
     recordAnswer(it.q.id, it.q.cat, ok, g, combo);
     setGain(g);
+    if (exam) {
+      // real exam: no hints, move on after a short pause
+      setTimeout(() => (after.n + 1 >= after.items.length ? finish(after) : setRun({ ...after, n: after.n + 1 })), 380);
+      return;
+    }
     if (ok) hapticOk();
     else {
       hapticError();
@@ -158,16 +211,7 @@ function Play({ run, setRun }: { run: Run; setRun: (r: Run | null) => void }) {
     }
     Animated.spring(panel, { toValue: 1, useNativeDriver: true, damping: 20, stiffness: 230 }).start();
   };
-  const next = () => {
-    const nx = { ...run, n: run.n + 1 };
-    if (nx.n >= run.items.length && run.kind === 'exam') {
-      const pct = Math.round((run.answers.filter((x) => x === 0).length / run.items.length) * 100);
-      const bonus = pct >= PASS_PCT ? EXAM_PASS_XP : 0;
-      nx.xp += bonus;
-      recordExam(gup, pct, bonus);
-    }
-    setRun(nx);
-  };
+  const next = () => (run.n + 1 >= run.items.length ? finish(run) : setRun({ ...run, n: run.n + 1 }));
   const shakeX = shake.interpolate({ inputRange: [0, 0.15, 0.3, 0.45, 0.6, 0.75, 1], outputRange: [0, -10, 10, -8, 8, -4, 0] });
   const good = a === 0;
   const last = run.n + 1 >= run.items.length;
@@ -179,22 +223,29 @@ function Play({ run, setRun }: { run: Run; setRun: (r: Run | null) => void }) {
           <Icon name="close" size={26} color={c.mute} />
         </Press>
         <View style={{ flex: 1 }}><ProgressBar value={(run.n + (a !== null ? 1 : 0)) / run.items.length} height={14} color={c.ok} track={c.bg2} /></View>
-        <View style={st.combo}>
-          <Icon name="flame" size={20} color={run.combo >= 2 ? c.red : c.line} />
-          <Text style={[st.comboT, { color: run.combo >= 2 ? c.red : c.mute }]}>{run.combo}</Text>
-        </View>
+        {exam ? (
+          <View style={[st.timer, left <= 60 && { backgroundColor: c.redSoft }]} accessibilityLabel={t({ uk: 'Залишилось часу', en: 'Time left' })}>
+            <Icon name="time" size={16} color={left <= 60 ? c.red : c.ink} />
+            <Text style={[st.timerT, left <= 60 && { color: c.red }]}>{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</Text>
+          </View>
+        ) : (
+          <View style={st.combo}>
+            <Icon name="flame" size={20} color={run.combo >= 2 ? c.red : c.line} />
+            <Text style={[st.comboT, { color: run.combo >= 2 ? c.red : c.mute }]}>{run.combo}</Text>
+          </View>
+        )}
       </View>
 
-      <ScrollView ref={scroll} showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 20, paddingBottom: a !== null ? 300 : 40 }}>
+      <ScrollView ref={scroll} showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 20, paddingBottom: a !== null && !exam ? 300 : 40 }}>
         <FadeIn trigger={run.n} style={{ gap: 14 }}>
           <Eyebrow style={{ marginBottom: 0 }}>{t(CATEGORIES[it.q.cat])} · {run.n + 1} / {run.items.length}</Eyebrow>
           <Text style={st.q}>{t(it.q.q)}</Text>
           <Animated.View style={{ gap: 12, marginTop: 8, transform: [{ translateX: shakeX }] }}>
             {it.order.map((o) => {
-              const state = a === null ? 'idle' : o === 0 ? 'ok' : o === a ? 'bad' : 'dim';
+              const state = a === null ? 'idle' : exam ? (o === a ? 'picked' : 'dim') : o === 0 ? 'ok' : o === a ? 'bad' : 'dim';
               return (
                 <Press key={o} disabled={a !== null} haptic={false} onPress={() => choose(o)}
-                  style={[st.opt, state === 'ok' && st.optOk, state === 'bad' && st.optBad, state === 'dim' && { opacity: 0.45 }]}>
+                  style={[st.opt, state === 'ok' && st.optOk, state === 'bad' && st.optBad, state === 'picked' && st.optPicked, state === 'dim' && { opacity: 0.45 }]}>
                   <Text style={[st.optT, state === 'ok' && { color: c.ok }, state === 'bad' && { color: c.red }]}>{t(it.q.options[o])}</Text>
                   {state === 'ok' ? <Icon name="checkmark-circle" size={26} color={c.ok} /> : state === 'bad' ? <Icon name="close-circle" size={26} color={c.red} /> : null}
                 </Press>
@@ -204,7 +255,7 @@ function Play({ run, setRun }: { run: Run; setRun: (r: Run | null) => void }) {
         </FadeIn>
       </ScrollView>
 
-      {a !== null && (
+      {a !== null && !exam && (
         <Animated.View style={[st.fb, { backgroundColor: good ? c.okSoft : c.redSoft, paddingBottom: insets.bottom + 16, transform: [{ translateY: panel.interpolate({ inputRange: [0, 1], outputRange: [320, 0] }) }] }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Icon name={good ? 'checkmark-circle' : 'close-circle'} size={30} color={good ? c.ok : c.red} />
@@ -213,6 +264,7 @@ function Play({ run, setRun }: { run: Run; setRun: (r: Run | null) => void }) {
           </View>
           {!good && <P style={{ fontFamily: F.semi }}>{t({ uk: 'Відповідь: ', en: 'Answer: ' })}{t(it.q.options[0])}</P>}
           <P>{t(it.q.explain)}</P>
+          {it.q.verify ? <Verify /> : null}
           <Press onPress={next} style={[st.fbBtn, { backgroundColor: good ? c.ok : c.red }]}>
             <Text style={st.fbBtnT}>{last ? t({ uk: 'Результат', en: 'See result' }) : t({ uk: 'Далі', en: 'Continue' })}</Text>
           </Press>
@@ -236,7 +288,7 @@ function Result({ run, again, exit }: { run: Run; again: () => void; exit: () =>
   const title = run.kind === 'exam'
     ? (pass ? t({ uk: 'Теорію складено!', en: 'Theory passed!' }) : t({ uk: 'Ще трохи підготовки', en: 'A bit more practice' }))
     : stars >= 2 ? t({ uk: 'Чудова робота!', en: 'Great job!' }) : t({ uk: 'Тренування зараховано', en: 'Practice done' });
-  const mode = run.kind === 'exam' ? t({ uk: 'Пробна атестація', en: 'Mock grading' }) : run.kind === 'quick' ? t({ uk: 'Швидкі 10', en: 'Quick 10' }) : run.kind === 'wrong' ? t({ uk: 'Робота над помилками', en: 'Mistakes review' }) : t(CATEGORIES[run.cat ?? ''] ?? { uk: '', en: '' });
+  const mode = run.kind === 'exam' ? t({ uk: 'Екзамен на пояс', en: 'Belt exam' }) : run.kind === 'smart' ? t({ uk: 'Розумні 10', en: 'Smart 10' }) : run.kind === 'quick' ? t({ uk: 'Швидкі 10', en: 'Quick 10' }) : run.kind === 'wrong' ? t({ uk: 'Робота над помилками', en: 'Mistakes review' }) : t(CATEGORIES[run.cat ?? ''] ?? { uk: '', en: '' });
   return (
     <View style={{ flex: 1 }}>
       <Screen title={title} subtitle={mode}>
@@ -274,10 +326,23 @@ function Result({ run, again, exit }: { run: Run; again: () => void; exit: () =>
               <P style={{ flex: 1, color: c.ok, fontFamily: F.semi }}>{t(it.q.options[0])}</P>
             </View>
             <P mute>{t(it.q.explain)}</P>
+            {it.q.verify ? <Verify /> : null}
           </Card>
         ))}
       </Screen>
       {stars >= 2 ? <Confetti /> : null}
+    </View>
+  );
+}
+
+/** Marks facts taken from the Encyclopedia rather than the club's own theory sheet. */
+function Verify() {
+  const { t } = useSettings();
+  const { c } = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <Icon name="book-outline" size={14} color={c.mute} />
+      <P small mute style={{ flex: 1 }}>{t({ uk: 'За Енциклопедією таеквон-до. Уточніть у тренера.', en: 'From the Encyclopedia of Taekwon-Do. Check with your instructor.' })}</P>
     </View>
   );
 }
@@ -322,6 +387,13 @@ const mk = (c: Palette, dark: boolean) => StyleSheet.create({
   comboT: { fontFamily: F.bold, fontSize: 17 },
   q: { fontFamily: F.display, fontSize: 28, lineHeight: 35, color: c.ink, letterSpacing: -0.8 },
   opt: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: c.card, borderRadius: 22, paddingHorizontal: 20, paddingVertical: 14, minHeight: 66, borderWidth: 2, borderColor: dark ? c.line : c.card, ...shadow(c, dark, 0.6) },
+  optPicked: { borderColor: c.blue, backgroundColor: c.blueSoft },
+  timer: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: c.card, borderRadius: R.pill, paddingHorizontal: 12, minHeight: 36 },
+  timerT: { fontFamily: F.bold, fontSize: 15, color: c.ink, fontVariant: ['tabular-nums'] },
+  cards: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: c.card, borderRadius: R.lg, padding: 16, ...shadow(c, dark, 0.6) },
+  cardsIc: { width: 52, height: 52, borderRadius: 18, backgroundColor: c.blueSoft, alignItems: 'center', justifyContent: 'center' },
+  cardsT: { fontFamily: F.display, fontSize: 20, color: c.ink, letterSpacing: -0.5 },
+  cardsS: { fontFamily: F.medium, fontSize: 13, color: c.mute },
   optOk: { borderColor: c.ok, backgroundColor: c.okSoft },
   optBad: { borderColor: c.red, backgroundColor: c.redSoft },
   optT: { flex: 1, fontFamily: F.semi, fontSize: 17, lineHeight: 23, color: c.ink, letterSpacing: -0.2 },

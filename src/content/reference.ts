@@ -60,6 +60,10 @@ export const CATEGORIES: Record<string, Category> = {
  "ranks": {
   "uk": "Звання",
   "en": "Ranks"
+ },
+ "tech": {
+  "uk": "Техніка",
+  "en": "Techniques"
  }
 };
 

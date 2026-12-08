@@ -10,6 +10,8 @@ export interface Question {
   /** options[0] is correct; the UI shuffles. */
   options: L10n[];
   explain: L10n;
+  /** true = not from the club files; an instructor should confirm before it is relied on. */
+  verify?: boolean;
 }
 export type Category = L10n;
 export interface Gup { gup: number; name: L10n; color: string; stripe: string | null }

@@ -4,20 +4,21 @@ import type { Lang, L10n } from '../content/types';
 import { load, save } from './storage';
 import type { ThemeMode } from './theme';
 
-interface Stored { lang: Lang; gup: number; voice: boolean; theme: ThemeMode }
+interface Stored { lang: Lang; gup: number; voice: boolean; theme: ThemeMode; /** grading date, YYYY-MM-DD */ examDate: string | null }
 interface Settings extends Stored {
   setLang: (l: Lang) => void;
   /** Target gup of the next attestation (0 = 1st dan). */
   setGup: (g: number) => void;
   setVoice: (v: boolean) => void;
   setTheme: (m: ThemeMode) => void;
+  setExamDate: (d: string | null) => void;
   t: (s: L10n) => string;
 }
 const Ctx = createContext<Settings | null>(null);
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const deviceLang: Lang = getLocales()[0]?.languageCode === 'en' ? 'en' : 'uk';
-  const [st, setSt] = useState<Stored>({ lang: deviceLang, gup: 9, voice: false, theme: 'system' });
+  const [st, setSt] = useState<Stored>({ lang: deviceLang, gup: 9, voice: false, theme: 'system', examDate: null });
   useEffect(() => {
     load<Partial<Stored>>('settings', {}).then((s) => setSt((cur) => ({ ...cur, ...s })));
   }, []);
@@ -29,6 +30,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       setGup: (gup) => set({ gup }),
       setVoice: (voice) => set({ voice }),
       setTheme: (theme) => set({ theme }),
+      setExamDate: (examDate) => set({ examDate }),
       t: (s) => s[st.lang],
     };
   }, [st]);
