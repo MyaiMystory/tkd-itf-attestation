@@ -121,7 +121,7 @@ export default function Atlas() {
         <Press onPress={() => router.push({ pathname: '/cards', params: { deck } })} style={[st.act, { backgroundColor: c.blue }]}>
           <Icon name="albums" size={18} color="#fff" /><Text style={st.actT}>{t({ uk: 'Вчити картки', en: 'Flashcards' })}</Text>
         </Press>
-        <Press onPress={() => router.push({ pathname: '/quiz', params: { start: 'cat', cat: deck === 'stances' ? 'stances' : 'body', n: String(Date.now()) } })} style={[st.act, { backgroundColor: c.red }]}>
+        <Press onPress={() => router.push({ pathname: '/quiz', params: { start: 'cat', cat: deck === 'stances' ? 'stances' : 'body', n: String(Date.now()), from: 'atlas' } })} style={[st.act, { backgroundColor: c.red }]}>
           <Icon name="school" size={18} color="#fff" /><Text style={st.actT}>{t({ uk: 'Пройти тест', en: 'Take a quiz' })}</Text>
         </Press>
       </View>

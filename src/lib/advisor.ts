@@ -1,3 +1,4 @@
+import { setAudioModeAsync } from 'expo-audio';
 import * as Speech from 'expo-speech';
 import type { Lang } from '../content/types';
 import { classify, type MoveInfo, type Topic } from '../tul/describe';
@@ -38,14 +39,29 @@ export async function ask(opts: { question: string; topic?: Topic | null; info: 
   return { text: offlineAnswer(opts.info, topic, opts.lang, opts.n), source: 'offline' };
 }
 
-export function speak(text: string, lang: Lang) {
+export async function speak(text: string, lang: Lang) {
   Speech.stop();
+  await ensureAudio();
   Speech.speak(text, { language: lang === 'uk' ? 'uk-UA' : 'en-US', rate: 1.0 });
 }
 export const stopSpeaking = () => Speech.stop();
 
-/** Pronounce a Korean term. Uses hangul when we have it, so the system Korean voice reads it properly. */
-export function speakKorean(text: string) {
+let audioReady: Promise<void> | null = null;
+/** iOS mutes speech when the ring switch is off unless the audio session plays in silent mode. */
+const ensureAudio = () => (audioReady ??= setAudioModeAsync({ playsInSilentMode: true }).catch(() => {}));
+
+let koVoice: Promise<string | undefined> | null = null;
+/** Best installed Korean voice: an "Enhanced"/premium one if the user has downloaded it, else the default. */
+const pickKoreanVoice = () => (koVoice ??= Speech.getAvailableVoicesAsync()
+  .then((vs) => {
+    const ko = vs.filter((v) => v.language?.toLowerCase().replace('_', '-').startsWith('ko'));
+    return (ko.find((v) => v.quality === Speech.VoiceQuality.Enhanced) ?? ko[0])?.identifier;
+  })
+  .catch(() => undefined));
+
+/** Pronounce a Korean term slowly and clearly. Uses hangul when we have it, so the system Korean voice reads it properly. */
+export async function speakKorean(text: string) {
   Speech.stop();
-  Speech.speak(text, { language: 'ko-KR', rate: 0.8 });
+  const [, voice] = await Promise.all([ensureAudio(), pickKoreanVoice()]);
+  Speech.speak(text, { language: 'ko-KR', voice, rate: 0.6, pitch: 1.0 });
 }

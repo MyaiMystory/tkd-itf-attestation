@@ -85,9 +85,7 @@ export default function Cards() {
                   <Text style={st.hint}>{t({ uk: 'Що це означає?', en: 'What does it mean?' })}</Text>
                   <Text style={st.front} adjustsFontSizeToFit numberOfLines={2}>{lang === 'uk' ? card.front.uk : card.front.en}</Text>
                   <Text style={st.sub}>{card.hangul ? `${card.hangul} · ` : ''}{lang === 'uk' ? card.front.en : card.front.uk}</Text>
-                  <Press onPress={() => speakKorean(card.hangul ?? card.front.en)} style={st.say} accessibilityLabel={t({ uk: 'Послухати вимову', en: 'Hear the pronunciation' })}>
-                    <Icon name="volume-high" size={22} color={c.blue} />
-                  </Press>
+                  <View style={st.sayGap} />
                   <Text style={st.tapHint}>{t({ uk: 'Торкніться, щоб перевернути', en: 'Tap to flip' })}</Text>
                 </Animated.View>
                 <Animated.View style={[st.card, st.face, st.back, { transform: [{ perspective: 1200 }, { rotateY: flip.interpolate({ inputRange: [0, 1], outputRange: ['180deg', '360deg'] }) }] }]}>
@@ -96,6 +94,12 @@ export default function Cards() {
                   <Text style={st.backT} adjustsFontSizeToFit numberOfLines={5}>{t(card.back)}</Text>
                 </Animated.View>
               </Pressable>
+              {/* Outside the flip Pressable: on iOS the hidden back face swallowed taps, so the speaker flipped the card instead of speaking. */}
+              {!flipped && <View pointerEvents="box-none" style={st.sayLayer}>
+                <Press onPress={() => speakKorean(card.hangul ?? card.front.en)} style={st.say} accessibilityLabel={t({ uk: 'Послухати вимову', en: 'Hear the pronunciation' })}>
+                  <Icon name="volume-high" size={22} color={c.blue} />
+                </Press>
+              </View>}
               <Animated.View pointerEvents="none" style={[st.stamp, { borderColor: c.ok, right: 20, opacity: x.interpolate({ inputRange: [0, 90], outputRange: [0, 1], extrapolate: 'clamp' }) }]}><Text style={[st.stampT, { color: c.ok }]}>{t({ uk: 'ЗНАЮ', en: 'KNOW' })}</Text></Animated.View>
               <Animated.View pointerEvents="none" style={[st.stamp, { borderColor: c.red, left: 20, opacity: x.interpolate({ inputRange: [-90, 0], outputRange: [1, 0], extrapolate: 'clamp' }) }]}><Text style={[st.stampT, { color: c.red }]}>{t({ uk: 'ЩЕ ВЧУ', en: 'AGAIN' })}</Text></Animated.View>
             </Animated.View>
@@ -134,7 +138,9 @@ const mk = (c: Palette, dark: boolean) => StyleSheet.create({
   hint: { position: 'absolute', top: 22, fontFamily: F.semi, fontSize: 12, letterSpacing: 0.9, textTransform: 'uppercase', color: c.mute },
   front: { fontFamily: F.display, fontSize: 44, lineHeight: 52, color: c.ink, letterSpacing: -1.5, textAlign: 'center' },
   sub: { fontFamily: F.medium, fontSize: 17, color: c.mute, textAlign: 'center' },
-  say: { width: 56, height: 56, borderRadius: 28, backgroundColor: c.blueSoft, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
+  say: { width: 56, height: 56, borderRadius: 28, backgroundColor: c.blueSoft, alignItems: 'center', justifyContent: 'center' },
+  sayGap: { height: 64 },
+  sayLayer: { position: 'absolute', left: 0, right: 0, bottom: 56, alignItems: 'center' },
   tapHint: { position: 'absolute', bottom: 22, fontFamily: F.medium, fontSize: 13, color: c.mute },
   backT: { fontFamily: F.displayM, fontSize: 24, lineHeight: 32, color: c.ink, letterSpacing: -0.5, textAlign: 'center' },
   stamp: { position: 'absolute', top: 60, borderWidth: 3, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4 },

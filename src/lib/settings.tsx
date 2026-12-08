@@ -20,7 +20,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const deviceLang: Lang = getLocales()[0]?.languageCode === 'en' ? 'en' : 'uk';
   const [st, setSt] = useState<Stored>({ lang: deviceLang, gup: 9, voice: false, theme: 'system', examDate: null });
   useEffect(() => {
-    load<Partial<Stored>>('settings', {}).then((s) => setSt((cur) => ({ ...cur, ...s })));
+    load<Partial<Stored>>('settings', {}).then((s) => setSt((cur) => ({ ...cur, ...s, gup: s.gup === 10 ? 9 : s.gup ?? cur.gup })));
   }, []);
   const value = useMemo<Settings>(() => {
     const set = (p: Partial<Stored>) => setSt((cur) => { const n = { ...cur, ...p }; save('settings', n); return n; });

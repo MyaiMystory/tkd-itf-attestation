@@ -1,13 +1,24 @@
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Belt, Card, Chip, FadeIn, Icon, P, Screen, gupLabel, type IconName } from '../../components/ui';
-import { DAN_TUL_MEANING, EXTRA_TERMS } from '../../content/extra';
+import { Belt, Card, Chip, FadeIn, Icon, P, Press, Screen, gupLabel, type IconName } from '../../components/ui';
+import { UK_TUL } from '../../content/bank';
+import { DAN_TUL_MEANING, EXTRA_TERMS, HANGUL } from '../../content/extra';
+import { speakKorean } from '../../lib/advisor';
 import { COUNTING, GUPS, TENETS, TERMS, TULS } from '../../content/reference';
 
 // Base glossary plus the extended terms; duplicates by Korean name are dropped.
 const ALL_TERMS = [...TERMS, ...EXTRA_TERMS.filter((e) => !TERMS.some((b) => b.korean.toLowerCase() === e.korean.toLowerCase()))];
 import { useSettings } from '../../lib/settings';
 import { F, R, shadow, useStyles, useTheme, type Palette } from '../../lib/theme';
+
+// Black-belt degrees. ITF titles: 1–3 Boosabum (assistant instructor), 4–6 Sabum (instructor), 7–8 Sahyun (master), 9 Saseong (grandmaster).
+const DAN_TITLE = [
+  { uk: 'Чорний пояс · Бусабум (помічник інструктора)', en: 'Black belt · Boosabum (assistant instructor)' },
+  { uk: 'Чорний пояс · Сабум (інструктор)', en: 'Black belt · Sabum (instructor)' },
+  { uk: 'Чорний пояс · Сахьон (майстер)', en: 'Black belt · Sahyun (master)' },
+  { uk: 'Чорний пояс · Сасонг (гросмайстер)', en: 'Black belt · Saseong (grandmaster)' },
+];
+const DANS = Array.from({ length: 9 }, (_, i) => ({ dan: i + 1, title: DAN_TITLE[i < 3 ? 0 : i < 6 ? 1 : i < 8 ? 2 : 3] }));
 
 type Tab = 'tuls' | 'terms' | 'tenets' | 'count' | 'belts' | 'notes';
 const TABS: [Tab, IconName, string, string][] = [
@@ -34,7 +45,7 @@ export default function Reference() {
           </View>
           <View style={{ flex: 1, gap: 2 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Text style={st.tulN}>{x.name}</Text>
+              <Text style={st.tulN}>{x.name}{UK_TUL[x.name] ? <Text style={st.tulUk}>{` (${UK_TUL[x.name]})`}</Text> : null}</Text>
               {x.moves ? <View style={st.moves}><Text style={st.movesT}>{x.moves} {t({ uk: 'рух.', en: 'moves' })}</Text></View> : null}
             </View>
             {x.meaning || DAN_TUL_MEANING[x.name] ? <P small mute>{t(x.meaning ?? DAN_TUL_MEANING[x.name])}</P> : null}
@@ -78,11 +89,14 @@ export default function Reference() {
         {COUNTING.map((x, i) => {
           const [ko, lat] = x.split(' · ');
           return (
-            <Card key={x} style={st.cnt}>
-              <Text style={st.cntN}>{i + 1}</Text>
-              <Text style={st.cntW}>{lang === 'uk' ? ko : lat ?? ko}</Text>
-              {lat ? <P small mute>{lang === 'uk' ? lat : ko}</P> : null}
-            </Card>
+            <Press key={x} onPress={() => speakKorean(HANGUL[lat] ?? lat ?? ko)} style={st.cntP} accessibilityLabel={`${i + 1}: ${ko}. ${t({ uk: 'Послухати вимову', en: 'Hear the pronunciation' })}`}>
+              <Card style={st.cnt}>
+                <Icon name="volume-medium" size={16} color={c.blue} style={st.cntSay} />
+                <Text style={st.cntN}>{i + 1}</Text>
+                <Text style={st.cntW}>{lang === 'uk' ? ko : lat ?? ko}</Text>
+                {lat ? <P small mute>{lang === 'uk' ? lat : ko}{HANGUL[lat] ? ` · ${HANGUL[lat]}` : ''}</P> : null}
+              </Card>
+            </Press>
           );
         })}
       </View>
@@ -90,11 +104,18 @@ export default function Reference() {
   } else if (tab === 'belts') {
     body = (
       <Card style={{ paddingVertical: 6 }}>
-        {GUPS.map((g, i) => (
+        {GUPS.filter((g) => g.gup > 0).map((g, i) => (
           <View key={g.gup} style={[st.beltRow, i > 0 && st.line]}>
             <Belt gup={g.gup} w={64} h={16} />
             <Text style={st.beltG}>{gupLabel(g.gup, t)}</Text>
             <P style={{ flex: 1 }}>{t(g.name)}</P>
+          </View>
+        ))}
+        {DANS.map((d) => (
+          <View key={'d' + d.dan} style={[st.beltRow, st.line]}>
+            <Belt gup={0} dan={d.dan} w={64} h={16} />
+            <Text style={st.beltG}>{d.dan} {t({ uk: 'дан', en: 'dan' })}</Text>
+            <P style={{ flex: 1 }}>{t(d.title)}</P>
           </View>
         ))}
       </Card>
@@ -103,10 +124,13 @@ export default function Reference() {
     body = (lang === 'uk'
       ? ['У файлі теорії рахунок «2 — туль»; правильно «дуль» (둘). «Туль» означає комплекс вправ.', 'Значення Тої-Ге та Чунг-Му доповнено за Енциклопедією ITF.', 'Транслітерація корейських термінів у різних школах відрізняється.', 'Усі питання й пози мають бути перевірені сертифікованим інструктором перед публікацією.']
       : ['The theory file lists "2 — tul"; the correct word is "dul" (둘). "Tul" means pattern.', 'Meanings of Toi-Gye and Choong-Moo were completed from the ITF Encyclopedia.', 'Romanisation of Korean terms differs between schools.', 'All questions and poses must be checked by a certified instructor before release.']
-    ).map((n) => (
+    ).map((n, i) => (
       <Card key={n} style={{ flexDirection: 'row', gap: 10 }}>
-        <Icon name="information-circle" size={22} color={c.blue} />
-        <P style={{ flex: 1 }}>{n}</P>
+        <Icon name={i === 0 ? 'checkmark-circle' : 'information-circle'} size={22} color={i === 0 ? c.ok : c.blue} />
+        <View style={{ flex: 1, gap: 4 }}>
+          {i === 0 ? <Text style={[st.okTag, { color: c.ok }]}>{t({ uk: 'Підтверджено', en: 'Confirmed' })}</Text> : null}
+          <P>{n}</P>
+        </View>
       </Card>
     ));
   }
@@ -130,7 +154,10 @@ export default function Reference() {
 const mk = (c: Palette, dark: boolean) => StyleSheet.create({
   tul: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 18 },
   lvl: { fontFamily: F.medium, fontSize: 12, color: c.mute },
-  tulN: { fontFamily: F.display, fontSize: 21, color: c.ink, letterSpacing: -0.6 },
+  tulN: { fontFamily: F.display, fontSize: 21, color: c.ink, letterSpacing: -0.6, flexShrink: 1 },
+  tulUk: { fontFamily: F.medium, fontSize: 15, color: c.mute, letterSpacing: 0 },
+  okTag: { fontFamily: F.semi, fontSize: 12, letterSpacing: 0.8, textTransform: 'uppercase' },
+  cntSay: { position: 'absolute', top: 10, right: 10 },
   moves: { backgroundColor: c.cardAlt, borderRadius: R.pill, paddingHorizontal: 10, paddingVertical: 3 },
   movesT: { fontFamily: F.semi, fontSize: 12, color: c.ink },
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: c.card, borderRadius: R.pill, paddingHorizontal: 18, minHeight: 54, ...shadow(c, dark, 0.5) },
@@ -143,7 +170,8 @@ const mk = (c: Palette, dark: boolean) => StyleSheet.create({
   tenetNT: { fontFamily: F.display, fontSize: 20, color: '#fff' },
   tenetH: { fontFamily: F.display, fontSize: 21, color: c.ink, letterSpacing: -0.6 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  cnt: { width: '30%', flexGrow: 1, alignItems: 'center', gap: 2, paddingVertical: 18, paddingHorizontal: 6 },
+  cntP: { width: '30%', flexGrow: 1 },
+  cnt: { alignItems: 'center', gap: 2, paddingVertical: 18, paddingHorizontal: 6 },
   cntN: { fontFamily: F.display, fontSize: 36, lineHeight: 40, color: c.red, letterSpacing: -1.5 },
   cntW: { fontFamily: F.bold, fontSize: 15, color: c.ink },
   beltRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14 },

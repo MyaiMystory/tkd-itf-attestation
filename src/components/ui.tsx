@@ -137,9 +137,18 @@ export function Button({ label, onPress, kind = 'primary', disabled, icon, style
   );
 }
 
-export function Belt({ gup, w = 34, h = 12 }: { gup: number; w?: number; h?: number }) {
+/** Belt swatch. `dan` (1–9) draws a black belt with that many gold bars near the end. */
+export function Belt({ gup, dan, w = 34, h = 12 }: { gup: number; dan?: number; w?: number; h?: number }) {
   const st = useStyles(mk);
   const g = GUPS.find((x) => x.gup === gup) ?? GUPS[0];
+  if (dan) {
+    const bw = Math.max(2, h / 5);
+    return (
+      <View style={[st.belt, { width: w, height: h, backgroundColor: '#141414', flexDirection: 'row', justifyContent: 'flex-end', gap: Math.max(1.5, bw * 0.7), paddingRight: h * 0.5 }]}>
+        {Array.from({ length: dan }, (_, i) => <View key={i} style={{ width: bw, height: '100%', backgroundColor: '#d4a72c' }} />)}
+      </View>
+    );
+  }
   return (
     <View style={[st.belt, { width: w, height: h, backgroundColor: g.color }]}>
       {g.stripe ? <View style={[st.stripe, { backgroundColor: g.stripe, width: Math.max(3, h / 3) }]} /> : null}
@@ -306,7 +315,7 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
     <Sheet open={open} onClose={onClose} title={t({ uk: 'Налаштування', en: 'Settings' })}>
       <Eyebrow style={{ marginTop: 6 }}>{t({ uk: 'Готуюсь до атестації на', en: 'Preparing for' })}</Eyebrow>
       <View style={st.beltGrid}>
-        {GUPS.map((g) => (
+        {GUPS.filter((g) => g.gup < 10).map((g) => (
           <Press key={g.gup} accessibilityLabel={t(g.name)} accessibilityState={{ selected: gup === g.gup }} onPress={() => setGup(g.gup)} style={[st.beltCell, gup === g.gup && st.beltCellOn]}>
             <Belt gup={g.gup} w={44} h={13} />
             <Text style={st.beltCellT}>{gupLabel(g.gup, t)}</Text>
