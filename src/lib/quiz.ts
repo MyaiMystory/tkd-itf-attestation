@@ -24,3 +24,12 @@ export function buildQuiz(kind: QuizKind, gup: number, opts: { cat?: string; wro
   return pool.map((q) => ({ q, order: shuffle(q.options.map((_, i) => i)) }));
 }
 export const PASS_PCT = 70;
+
+/** Ionicons glyph per question category. */
+export const CAT_ICON: Record<string, string> = {
+  basics: 'sparkles', history: 'time', terms: 'chatbubbles', commands: 'megaphone', count: 'keypad', etiquette: 'hand-left',
+  belts: 'ribbon', tenets: 'shield-checkmark', levels: 'layers', tul: 'walk', stances: 'footsteps', theory: 'bulb',
+  sparring: 'flash', body: 'body', ranks: 'medal',
+};
+/** 0–3 stars for a score percentage. */
+export const starsFor = (pct: number) => (pct >= 90 ? 3 : pct >= PASS_PCT ? 2 : pct >= 50 ? 1 : 0);
