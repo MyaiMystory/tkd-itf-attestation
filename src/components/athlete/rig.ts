@@ -203,7 +203,7 @@ export function poseAthlete(a: Athlete, P: Pose) {
   const { parent, rest, wq, wp, want, ix } = s;
   want.fill(null);
   const Qt = yawQ(P.torso);
-  const neckYaw = yawQ((P.th - P.torso) / 4);
+  const neckYaw = yawQ((P.look - P.torso) / 4);
   const { F: FF, R: FR } = frame(P.th);
   const hip = V(P.pel.x, P.h, P.pel.z);
   const L = (b: string, f: Foot) => ix[`${b}.${f}`];
