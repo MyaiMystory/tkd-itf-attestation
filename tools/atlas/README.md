@@ -1,7 +1,19 @@
 # Atlas illustrations
 
-Hand and foot pictures in `assets/atlas/*.png` are toon-shaded renders of the app's 3D athlete
-(`src/components/athlete`). `body.jpg` is the reference athlete photo, used as is.
+`body.jpg` is the reference athlete photo, used as is.
+
+## Hand and foot illustrations (current)
+
+`hand`, `fist-front`, `fist-side`, `forearm`, `sole`, `foot-top`, `heel` (`assets/atlas/*.png`) are ink-and-colour
+illustrations generated with FLUX 1.1 pro on Replicate (two variants per view; the best one was picked by
+checking finger and toe count). Generation runs on the owner's Mac (`tkd-atlas/gen.py`; the token stays in a local `.env`,
+the cloud sandbox cannot reach Replicate). Post-processing in `flux_cut.py`: white background flood-filled to
+transparent (seeded only from the image borders, so white sleeves and trousers stay), cropped, max 640 px,
+quantized to 256 colours. Highlight zones are image-pixel shapes in `ILL_TOOL`, `src/components/art.tsx`.
+
+## Older toon renders (kept for reference)
+
+The steps below produced the previous toon-shaded renders of the app's 3D athlete (`src/components/athlete`).
 
 1. Bundle the renderer: `esbuild render_entry.ts --bundle --outfile=out.js` (with `NODE_PATH` pointing at the app's node_modules),
    next to an `index.html` that loads `out.js`.

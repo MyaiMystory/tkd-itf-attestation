@@ -44,36 +44,37 @@ export function BodyArt({ zone, size = 260 }: { zone?: string | null; size?: num
 }
 
 /**
- * Hand and foot tools: detailed illustrations (toon-shaded renders of the app's 3D model, tools/atlas).
+ * Hand and foot tools: detailed ink-and-colour illustrations (generated with FLUX 1.1 pro, see tools/atlas/README.md).
  * Each entry: [image, width, height, overlay shapes in image pixels].
  */
 const ILL = {
-  hand: require('../../assets/atlas/hand.png'), fistSide: require('../../assets/atlas/fist-side.png'), fistTop: require('../../assets/atlas/fist-top.png'),
-  sole: require('../../assets/atlas/sole.png'), footTop: require('../../assets/atlas/foot-top.png'), footSide: require('../../assets/atlas/foot-side.png'),
+  hand: require('../../assets/atlas/hand.png'), fistFront: require('../../assets/atlas/fist-front.png'), fistSide: require('../../assets/atlas/fist-side.png'),
+  forearm: require('../../assets/atlas/forearm.png'), sole: require('../../assets/atlas/sole.png'), footTop: require('../../assets/atlas/foot-top.png'),
+  heel: require('../../assets/atlas/heel.png'),
 };
 type Shape = ['e', number, number, number, number] | ['c', number, number, number] | ['l', number[][], number];
-const H = ['hand', 329, 600] as const, S = ['sole', 237, 600] as const;
+const H = ['hand', 410, 640] as const, S = ['sole', 268, 640] as const, A = ['forearm', 640, 324] as const;
 const ILL_TOOL: Record<string, [keyof typeof ILL, number, number, Shape[]]> = {
-  'Ap joomuk': ['fistSide', 300, 231, [['e', 284, 95, 14, 55]]],
-  'Dung joomuk': ['fistSide', 300, 231, [['e', 225, 24, 55, 13]]],
-  'Yop joomuk': ['fistTop', 340, 374, [['l', [[35, 165], [120, 150], [200, 128]], 14]]],
-  Sonkal: [...H, [['l', [[38, 250], [50, 320], [78, 395]], 18]]],
-  'Sonkal dung': [...H, [['l', [[222, 200], [236, 265]], 16]]],
-  'Sun sonkut': [...H, [['c', 224, 42, 16], ['c', 134, 16, 16], ['c', 66, 50, 16]]],
-  'Songarak badak': [...H, [['e', 220, 95, 14, 30], ['e', 136, 70, 14, 32], ['e', 75, 100, 13, 28], ['e', 35, 160, 12, 22]]],
-  Jiap: [...H, [['e', 220, 110, 15, 45]]],
-  'Umji batang': [...H, [['c', 228, 326, 22]]],
-  Palmok: [...H, [['l', [[140, 440], [145, 570]], 110]]],
-  'An palmok': [...H, [['l', [[202, 430], [210, 572]], 18]]],
-  'Bakat palmok': [...H, [['l', [[72, 430], [66, 575]], 18]]],
-  'Ap kumchi': [...S, [['e', 130, 150, 72, 34]]],
-  'Dwit kumchi': [...S, [['e', 120, 528, 52, 42]]],
-  Balkut: [...S, [['e', 128, 42, 96, 30]]],
-  Balkal: [...S, [['l', [[25, 200], [35, 350], [70, 480]], 16]]],
-  'Balkal dung': [...S, [['l', [[208, 200], [197, 330], [176, 470]], 16]]],
-  Dwitchook: ['footSide', 529, 431, [['e', 16, 330, 13, 52]]],
-  'Bal dung': ['footTop', 217, 600, [['e', 110, 230, 55, 62]]],
-  'Yop bal dung': ['footTop', 217, 600, [['e', 196, 220, 14, 56]]],
+  'Ap joomuk': ['fistFront', 640, 572, [['e', 365, 80, 58, 42], ['e', 492, 115, 52, 42]]],
+  'Dung joomuk': ['fistSide', 487, 371, [['e', 292, 42, 58, 24]]],
+  'Yop joomuk': ['fistSide', 487, 371, [['l', [[225, 330], [300, 345], [372, 322]], 20]]],
+  Sonkal: [...H, [['l', [[346, 290], [340, 385], [318, 470]], 20]]],
+  'Sonkal dung': [...H, [['l', [[124, 245], [112, 300], [102, 345]], 18]]],
+  'Sun sonkut': [...H, [['c', 125, 55, 20], ['c', 222, 26, 20], ['c', 304, 52, 20]]],
+  'Songarak badak': [...H, [['e', 125, 120, 18, 36], ['e', 222, 105, 18, 40], ['e', 300, 118, 17, 36], ['e', 372, 190, 15, 30]]],
+  Jiap: [...H, [['e', 125, 120, 20, 55]]],
+  'Umji batang': [...H, [['c', 58, 318, 26]]],
+  Palmok: [...A, [['l', [[230, 182], [335, 178]], 140]]],
+  'An palmok': [...A, [['l', [[215, 106], [290, 101], [345, 96]], 20]]],
+  'Bakat palmok': [...A, [['l', [[215, 266], [290, 263], [350, 262]], 20]]],
+  'Ap kumchi': [...S, [['e', 112, 218, 98, 44]]],
+  'Dwit kumchi': [...S, [['e', 150, 565, 72, 52]]],
+  Balkut: [...S, [['l', [[45, 26], [130, 42], [185, 80], [222, 112], [246, 162]], 24]]],
+  Balkal: [...S, [['l', [[256, 285], [248, 400], [226, 520]], 18]]],
+  'Balkal dung': [...S, [['l', [[10, 225], [26, 335], [46, 450]], 18]]],
+  Dwitchook: ['heel', 393, 640, [['e', 205, 495, 72, 58]]],
+  'Bal dung': ['footTop', 253, 640, [['e', 125, 265, 70, 78]]],
+  'Yop bal dung': ['footTop', 253, 640, [['e', 226, 245, 17, 62]]],
 };
 function IllTool({ zone, size }: { zone: string; size: number }) {
   const { c } = useTheme();
@@ -97,12 +98,12 @@ export const SOLE_IMG = ILL.sole;
 
 /* ───────────── hand and foot tools ───────────── */
 
-type Kind = 'fist' | 'hand' | 'sole' | 'top' | 'body';
+type Kind = 'fist' | 'hand' | 'arm' | 'sole' | 'heel' | 'top' | 'body';
 export const TOOL_KIND: Record<string, Kind> = {
   'Ap joomuk': 'fist', 'Dung joomuk': 'fist', 'Yop joomuk': 'fist',
   Sonkal: 'hand', 'Sonkal dung': 'hand', 'Sun sonkut': 'hand', 'Songarak badak': 'hand', Jiap: 'hand', 'Umji batang': 'hand',
-  Palmok: 'hand', 'An palmok': 'hand', 'Bakat palmok': 'hand',
-  'Ap kumchi': 'sole', 'Dwit kumchi': 'sole', Dwitchook: 'sole', Balkal: 'sole', 'Balkal dung': 'sole', Balkut: 'sole',
+  Palmok: 'arm', 'An palmok': 'arm', 'Bakat palmok': 'arm',
+  'Ap kumchi': 'sole', 'Dwit kumchi': 'sole', Dwitchook: 'heel', Balkal: 'sole', 'Balkal dung': 'sole', Balkut: 'sole',
   'Bal dung': 'top', 'Yop bal dung': 'top',
   Palkup: 'body', Murup: 'body',
 };
@@ -117,6 +118,8 @@ export function ToolArt({ zone, size = 120 }: { zone: string; size?: number }) {
 export const toolView = (zone: string) => ({
   fist: { uk: 'кулак', en: 'fist' },
   hand: { uk: 'долоня', en: 'palm side' },
+  arm: { uk: 'передпліччя', en: 'forearm' },
+  heel: { uk: 'п’ята ззаду', en: 'back of the heel' },
   sole: { uk: 'підошва', en: 'sole' },
   top: { uk: 'стопа зверху', en: 'top of the foot' },
   body: { uk: 'тіло', en: 'body' },
@@ -137,7 +140,7 @@ export function StanceArt({ spec, size = 150 }: { spec: StanceSpec; size?: numbe
         <G transform={`translate(${px} ${py}) rotate(${rot}) scale(1.15)`}>
           {/* sole illustration, toes forward; the left foot is the mirrored right sole */}
           <G transform={side < 0 ? 'scale(-1 1)' : undefined}>
-            <SvgImage href={SOLE_IMG} x={-9.5} y={-24} width={19} height={48} opacity={light ? 0.35 : 1} />
+            <SvgImage href={SOLE_IMG} x={-10} y={-24} width={20} height={48} opacity={light ? 0.35 : 1} />
           </G>
           {light && w > 0 ? <Ellipse cx={0} cy={-12} rx={7.5} ry={5} fill={c.red} opacity={0.75} /> : null}
         </G>
