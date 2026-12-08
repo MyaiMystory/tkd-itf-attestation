@@ -3,13 +3,12 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {
-  Button, Card, Eyebrow, FadeIn, H, Icon, P, Press, ProgressBar, Ring, Screen, gupLabel, type IconName,
-} from '../../components/ui';
+import { Button, Card, Confetti, Eyebrow, FadeIn, H, Icon, P, Press, ProgressBar, Ring, Screen, type IconName } from '../../components/ui';
 import { QUESTIONS } from '../../content/questions';
 import { CATEGORIES } from '../../content/reference';
+import { setTabBarHidden } from '../../lib/chrome';
 import { error as hapticError, success as hapticOk } from '../../lib/feedback';
-import { EXAM_PASS_XP, levelOf, loadProgress, rankOf, recordAnswer, recordExam, xpFor, type Progress } from '../../lib/progress';
+import { DAILY_GOAL, EXAM_PASS_XP, levelOf, loadProgress, rankOf, recordAnswer, recordExam, week, xpFor, type Progress } from '../../lib/progress';
 import { buildQuiz, CAT_ICON, PASS_PCT, poolFor, starsFor, type QuizItem, type QuizKind } from '../../lib/quiz';
 import { useSettings } from '../../lib/settings';
 import { F, R, shadow, useStyles, useTheme, type Palette } from '../../lib/theme';
@@ -24,6 +23,8 @@ export default function Quiz() {
   const [run, setRun] = useState<Run | null>(null);
   const [p, setP] = useState<Progress | null>(null);
   useFocusEffect(useCallback(() => { loadProgress().then(setP); }, [run]));
+  const playing = !!run && run.n < run.items.length;
+  useEffect(() => { setTabBarHidden(playing); return () => setTabBarHidden(false); }, [playing]);
 
   const start = (kind: QuizKind, cat?: string) => {
     const items = buildQuiz(kind, gup, { cat, wrong: p?.wrong ?? [] });
@@ -31,99 +32,101 @@ export default function Quiz() {
   };
 
   if (!run) return <Menu p={p} start={start} />;
-  if (run.n < run.items.length) return <Play run={run} setRun={setRun} />;
+  if (playing) return <Play run={run} setRun={setRun} />;
   return <Result run={run} again={() => start(run.kind, run.cat)} exit={() => setRun(null)} />;
 }
 
 /* ───────────── menu ───────────── */
 
 function Menu({ p, start }: { p: Progress | null; start: (k: QuizKind, cat?: string) => void }) {
-  const { t, gup } = useSettings();
+  const { t, gup, lang } = useSettings();
   const { c } = useTheme();
   const st = useStyles(mk);
   const wrong = p?.wrong.length ?? 0;
-  const lv = levelOf(p?.xp ?? 0);
   const best = Math.max(0, ...(p?.exams.filter((e) => e.gup === gup).map((e) => e.pct) ?? []));
-  const pool = poolFor(gup).length;
+  const days = p ? week(p) : [];
+  const today = days.length ? days[6].xp : 0;
+  const wd = lang === 'uk' ? ['Нд', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'] : ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
   return (
-    <Screen title={t({ uk: 'Тести', en: 'Quizzes' })} subtitle={`${t({ uk: 'Теорія до атестації на', en: 'Theory for grading to' })} ${gupLabel(gup, t)} · ${pool} ${t({ uk: 'питань', en: 'questions' })}`}>
-      <View style={st.stats}>
-        <Stat icon="flash" color={c.gold} value={`${p?.xp ?? 0}`} label="XP" />
-        <Stat icon="flame" color={c.red} value={`${p?.days ?? 0}`} label={t({ uk: 'днів поспіль', en: 'day streak' })} />
-        <Stat icon="medal" color={c.blue} value={`${lv.level}`} label={t(rankOf(lv.level))} />
+    <Screen title={t({ uk: 'Тести', en: 'Quizzes' })} subtitle={`${poolFor(gup).length} ${t({ uk: 'питань до вашої атестації', en: 'questions for your grading' })}`}>
+      <View style={st.goal}>
+        <Ring value={Math.min(1, today / DAILY_GOAL)} size={84} stroke={10} color={c.gold} track="#ffffff26">
+          <Icon name={today >= DAILY_GOAL ? 'checkmark' : 'flash'} size={28} color={c.gold} />
+        </Ring>
+        <View style={{ flex: 1, gap: 10 }}>
+          <View>
+            <Text style={st.goalE}>{t({ uk: 'Ціль дня', en: 'Daily goal' })}</Text>
+            <Text style={st.goalV}>{Math.min(today, 999)}<Text style={st.goalOf}> / {DAILY_GOAL} XP</Text></Text>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            {days.map((d, i) => (
+              <View key={i} style={{ flex: 1, alignItems: 'center', gap: 4 }}>
+                <View style={[st.day, d.xp > 0 && { backgroundColor: c.gold }, i === 6 && d.xp === 0 && { borderWidth: 2, borderColor: c.gold }]}>
+                  {d.xp > 0 ? <Icon name="checkmark" size={12} color="#000" /> : null}
+                </View>
+                <Text style={st.dayT}>{wd[d.date.getDay()]}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
       </View>
 
-      <Press onPress={() => start('exam')} style={st.examWrap}>
-        <LinearGradient colors={['#E63946', '#8E1330']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={st.exam}>
-          <View style={{ flex: 1, gap: 6 }}>
-            <Eyebrow color="#ffffffcc" style={{ marginBottom: 0 }}>{t({ uk: 'Головний режим', en: 'Main mode' })}</Eyebrow>
-            <Text style={st.examT}>{t({ uk: 'Пробна атестація', en: 'Mock grading' })}</Text>
-            <Text style={st.examS}>{t({ uk: `20 питань · прохідний бал ${PASS_PCT}%`, en: `20 questions · pass mark ${PASS_PCT}%` })}</Text>
-            {best > 0 && <View style={st.bestPill}><Icon name="trophy" size={13} color="#FFC233" /><Text style={st.bestT}>{t({ uk: 'Рекорд', en: 'Best' })} {best}%</Text></View>}
+      <Press onPress={() => start('exam')} style={st.examWrap} accessibilityLabel={t({ uk: 'Почати пробну атестацію', en: 'Start mock grading' })}>
+        <LinearGradient colors={['#FF4A5C', '#C3102B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={st.exam}>
+          <Icon name="ribbon" size={190} color="#ffffff1c" style={st.examArt} />
+          <View style={st.examTag}><Text style={st.examTagT}>{best > 0 ? `${t({ uk: 'Рекорд', en: 'Best' })} ${best}%` : t({ uk: 'Головний режим', en: 'Main mode' })}</Text></View>
+          <Text style={st.examT}>{t({ uk: 'Пробна\nатестація', en: 'Mock\ngrading' })}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Text style={st.examS}>{t({ uk: `20 питань · прохідний ${PASS_PCT}%`, en: `20 questions · pass ${PASS_PCT}%` })}</Text>
+            <View style={st.examGo}><Icon name="arrow-forward" size={22} color="#C3102B" /></View>
           </View>
-          <View style={st.examGo}><Icon name="play" size={26} color="#E63946" /></View>
         </LinearGradient>
       </Press>
 
       <View style={{ flexDirection: 'row', gap: 12 }}>
-        <Tile icon="flash" tint={c.gold} soft={c.goldSoft} title={t({ uk: 'Швидкі 10', en: 'Quick 10' })} sub={t({ uk: 'Розминка на 2 хв', en: '2-min warm-up' })} onPress={() => start('quick')} />
-        <Tile icon="refresh" tint={c.blue} soft={c.blueSoft} title={t({ uk: 'Помилки', en: 'Mistakes' })}
+        <Tile icon="flash" bg={c.gold} fg="#1A1300" title={t({ uk: 'Швидкі 10', en: 'Quick 10' })} sub={t({ uk: '2 хвилини', en: '2 minutes' })} onPress={() => start('quick')} />
+        <Tile icon="refresh" bg={c.blue} fg="#FFFFFF" title={t({ uk: 'Помилки', en: 'Mistakes' })}
           sub={wrong ? `${wrong} ${t({ uk: 'на повтор', en: 'to review' })}` : t({ uk: 'Поки немає', en: 'None yet' })}
-          badge={wrong || undefined} disabled={!wrong} onPress={() => start('wrong')} />
+          disabled={!wrong} onPress={() => start('wrong')} />
       </View>
 
-      <H style={{ marginTop: 6 }}>{t({ uk: 'За темами', en: 'By topic' })}</H>
-      <Card style={{ padding: 6 }}>
-        {Object.keys(CATEGORIES).map((k, i) => {
+      <H size="l" style={{ marginTop: 10 }}>{t({ uk: 'Теми', en: 'Topics' })}</H>
+      <View style={st.grid}>
+        {Object.keys(CATEGORIES).map((k) => {
           const n = QUESTIONS.filter((q) => q.cat === k).length;
           if (!n) return null;
           const [ok, tot] = p?.cat[k] ?? [0, 0];
           const pct = tot ? ok / tot : 0;
           return (
-            <Press key={k} onPress={() => start('cat', k)} style={[st.topic, i > 0 && st.topicLine]}>
-              <View style={[st.topicIc, { backgroundColor: c.bg2 }]}><Icon name={(CAT_ICON[k] ?? 'help') as IconName} size={20} color={c.ink} /></View>
-              <View style={{ flex: 1, gap: 6 }}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                  <Text style={st.topicT}>{t(CATEGORIES[k])}</Text>
-                  <Text style={st.topicN}>{tot ? `${Math.round(pct * 100)}%` : `${n} ${t({ uk: 'пит.', en: 'q' })}`}</Text>
-                </View>
-                <ProgressBar value={pct} height={5} color={pct >= PASS_PCT / 100 ? c.ok : c.red} />
-              </View>
-              <Icon name="chevron-forward" size={18} color={c.mute} />
+            <Press key={k} onPress={() => start('cat', k)} style={st.topic}>
+              <Ring value={pct} size={52} stroke={5} color={pct >= PASS_PCT / 100 ? c.ok : tot ? c.red : c.line}>
+                <Icon name={(CAT_ICON[k] ?? 'help') as IconName} size={20} color={c.ink} />
+              </Ring>
+              <Text style={st.topicT} numberOfLines={1}>{t(CATEGORIES[k])}</Text>
+              <Text style={st.topicN}>{tot ? `${Math.round(pct * 100)}% · ` : ''}{n} {t({ uk: 'пит.', en: 'q' })}</Text>
             </Press>
           );
         })}
-      </Card>
+      </View>
     </Screen>
   );
 }
 
-function Stat({ icon, color, value, label }: { icon: IconName; color: string; value: string; label: string }) {
+function Tile({ icon, bg, fg, title, sub, onPress, disabled }: { icon: IconName; bg: string; fg: string; title: string; sub: string; onPress: () => void; disabled?: boolean }) {
   const st = useStyles(mk);
   return (
-    <View style={st.stat}>
-      <Icon name={icon} size={18} color={color} />
-      <Text style={st.statV}>{value}</Text>
-      <Text style={st.statL} numberOfLines={1}>{label}</Text>
-    </View>
-  );
-}
-
-function Tile({ icon, tint, soft, title, sub, onPress, disabled, badge }: { icon: IconName; tint: string; soft: string; title: string; sub: string; onPress: () => void; disabled?: boolean; badge?: number }) {
-  const st = useStyles(mk);
-  return (
-    <Press disabled={disabled} onPress={onPress} style={[st.tile, disabled && { opacity: 0.55 }]}>
-      <View style={[st.tileIc, { backgroundColor: soft }]}><Icon name={icon} size={22} color={tint} /></View>
-      <Text style={st.tileT}>{title}</Text>
-      <P small mute>{sub}</P>
-      {badge ? <View style={[st.badge, { backgroundColor: tint }]}><Text style={st.badgeT}>{badge}</Text></View> : null}
+    <Press disabled={disabled} onPress={onPress} style={[st.tile, { backgroundColor: bg }, disabled && { opacity: 0.45 }]}>
+      <Icon name={icon} size={96} color={fg + '22'} style={st.tileArt} />
+      <Icon name={icon} size={26} color={fg} />
+      <View>
+        <Text style={[st.tileT, { color: fg }]}>{title}</Text>
+        <Text style={[st.tileS, { color: fg }]}>{sub}</Text>
+      </View>
     </Press>
   );
 }
 
 /* ───────────── playing ───────────── */
-
-const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
 function Play({ run, setRun }: { run: Run; setRun: (r: Run | null) => void }) {
   const { t, gup } = useSettings();
@@ -132,11 +135,11 @@ function Play({ run, setRun }: { run: Run; setRun: (r: Run | null) => void }) {
   const insets = useSafeAreaInsets();
   const it = run.items[run.n], a = run.answers[run.n];
   const shake = useRef(new Animated.Value(0)).current;
-  const pop = useRef(new Animated.Value(0)).current;
+  const panel = useRef(new Animated.Value(0)).current;
   const [gain, setGain] = useState(0);
   const scroll = useRef<ScrollViewInstance>(null);
 
-  useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); }, [run.n]);
+  useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); panel.setValue(0); }, [run.n, panel]);
 
   const choose = (o: number) => {
     if (a !== null) return;
@@ -147,20 +150,13 @@ function Play({ run, setRun }: { run: Run; setRun: (r: Run | null) => void }) {
     setRun({ ...run, answers, combo, maxCombo: Math.max(run.maxCombo, combo), xp: run.xp + g });
     recordAnswer(it.q.id, it.q.cat, ok, g, combo);
     setGain(g);
-    if (ok) {
-      hapticOk();
-      pop.setValue(0);
-      Animated.sequence([
-        Animated.timing(pop, { toValue: 1, duration: 260, easing: Easing.out(Easing.back(2)), useNativeDriver: true }),
-        Animated.delay(700),
-        Animated.timing(pop, { toValue: 2, duration: 300, useNativeDriver: true }),
-      ]).start();
-    } else {
+    if (ok) hapticOk();
+    else {
       hapticError();
       shake.setValue(0);
       Animated.timing(shake, { toValue: 1, duration: 420, easing: Easing.linear, useNativeDriver: true }).start();
     }
-    setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 250);
+    Animated.spring(panel, { toValue: 1, useNativeDriver: true, damping: 20, stiffness: 230 }).start();
   };
   const next = () => {
     const nx = { ...run, n: run.n + 1 };
@@ -173,94 +169,55 @@ function Play({ run, setRun }: { run: Run; setRun: (r: Run | null) => void }) {
     setRun(nx);
   };
   const shakeX = shake.interpolate({ inputRange: [0, 0.15, 0.3, 0.45, 0.6, 0.75, 1], outputRange: [0, -10, 10, -8, 8, -4, 0] });
+  const good = a === 0;
+  const last = run.n + 1 >= run.items.length;
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top }}>
       <View style={st.runTop}>
         <Press onPress={() => setRun(null)} style={st.x} accessibilityLabel={t({ uk: 'Вийти з тесту', en: 'Exit quiz' })}>
-          <Icon name="close" size={22} color={c.ink} />
+          <Icon name="close" size={26} color={c.mute} />
         </Press>
-        <View style={{ flex: 1 }}><Segments run={run} /></View>
-        <View style={st.xpPill}>
-          <Icon name="flash" size={14} color={c.gold} />
-          <Text style={st.xpT}>{run.xp}</Text>
-          <Animated.Text pointerEvents="none" style={[st.gain, {
-            opacity: pop.interpolate({ inputRange: [0, 1, 2], outputRange: [0, 1, 0] }),
-            transform: [{ translateY: pop.interpolate({ inputRange: [0, 1, 2], outputRange: [6, -18, -30] }) }],
-          }]}>+{gain}</Animated.Text>
+        <View style={{ flex: 1 }}><ProgressBar value={(run.n + (a !== null ? 1 : 0)) / run.items.length} height={14} color={c.ok} track={c.bg2} /></View>
+        <View style={st.combo}>
+          <Icon name="flame" size={20} color={run.combo >= 2 ? c.red : c.line} />
+          <Text style={[st.comboT, { color: run.combo >= 2 ? c.red : c.mute }]}>{run.combo}</Text>
         </View>
       </View>
 
-      <ScrollView ref={scroll} contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 24 }}>
-        <FadeIn trigger={run.n} style={{ gap: 12 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Icon name={(CAT_ICON[it.q.cat] ?? 'help') as IconName} size={16} color={c.mute} />
-            <Eyebrow style={{ marginBottom: 0, flex: 1 }}>{t(CATEGORIES[it.q.cat])} · {run.n + 1} / {run.items.length}</Eyebrow>
-            {run.combo >= 2 && (
-              <View style={st.combo}><Icon name="flame" size={14} color="#fff" /><Text style={st.comboT}>×{run.combo}</Text></View>
-            )}
-          </View>
+      <ScrollView ref={scroll} showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 20, paddingBottom: a !== null ? 300 : 40 }}>
+        <FadeIn trigger={run.n} style={{ gap: 14 }}>
+          <Eyebrow style={{ marginBottom: 0 }}>{t(CATEGORIES[it.q.cat])} · {run.n + 1} / {run.items.length}</Eyebrow>
           <Text style={st.q}>{t(it.q.q)}</Text>
-          <Animated.View style={{ gap: 10, transform: [{ translateX: shakeX }] }}>
-            {it.order.map((o, i) => {
+          <Animated.View style={{ gap: 12, marginTop: 8, transform: [{ translateX: shakeX }] }}>
+            {it.order.map((o) => {
               const state = a === null ? 'idle' : o === 0 ? 'ok' : o === a ? 'bad' : 'dim';
               return (
                 <Press key={o} disabled={a !== null} haptic={false} onPress={() => choose(o)}
-                  style={[st.opt, state === 'ok' && st.optOk, state === 'bad' && st.optBad, state === 'dim' && { opacity: 0.5 }]}>
-                  <View style={[st.letter, state === 'ok' && { backgroundColor: c.ok }, state === 'bad' && { backgroundColor: c.red }]}>
-                    {state === 'ok' ? <Icon name="checkmark" size={18} color="#fff" />
-                      : state === 'bad' ? <Icon name="close" size={18} color="#fff" />
-                        : <Text style={st.letterT}>{LETTERS[i]}</Text>}
-                  </View>
-                  <Text style={st.optT}>{t(it.q.options[o])}</Text>
+                  style={[st.opt, state === 'ok' && st.optOk, state === 'bad' && st.optBad, state === 'dim' && { opacity: 0.45 }]}>
+                  <Text style={[st.optT, state === 'ok' && { color: c.ok }, state === 'bad' && { color: c.red }]}>{t(it.q.options[o])}</Text>
+                  {state === 'ok' ? <Icon name="checkmark-circle" size={26} color={c.ok} /> : state === 'bad' ? <Icon name="close-circle" size={26} color={c.red} /> : null}
                 </Press>
               );
             })}
           </Animated.View>
-          {a !== null && (
-            <FadeIn>
-              <View style={[st.explain, { backgroundColor: a === 0 ? c.okSoft : c.redSoft, borderColor: a === 0 ? c.ok : c.red }]}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <Icon name={a === 0 ? 'checkmark-circle' : 'alert-circle'} size={22} color={a === 0 ? c.ok : c.red} />
-                  <Text style={[st.explainH, { color: a === 0 ? c.ok : c.red }]}>
-                    {a === 0 ? t({ uk: 'Правильно!', en: 'Correct!' }) : t({ uk: 'Не зовсім', en: 'Not quite' })}
-                  </Text>
-                  {a === 0 && gain > 0 && <Text style={[st.explainXp, { color: c.gold }]}>+{gain} XP</Text>}
-                </View>
-                {a !== 0 && <P style={{ fontFamily: F.semi }}>{t({ uk: 'Правильна відповідь: ', en: 'Correct answer: ' })}{t(it.q.options[0])}</P>}
-                <View style={{ flexDirection: 'row', gap: 8 }}>
-                  <Icon name="bulb-outline" size={18} color={c.mute} style={{ marginTop: 2 }} />
-                  <P style={{ flex: 1 }}>{t(it.q.explain)}</P>
-                </View>
-              </View>
-            </FadeIn>
-          )}
         </FadeIn>
       </ScrollView>
 
       {a !== null && (
-        <View style={[st.bottom, { paddingBottom: 12 }]}>
-          <Button icon={run.n + 1 < run.items.length ? 'arrow-forward' : 'podium'} label={run.n + 1 < run.items.length ? t({ uk: 'Далі', en: 'Next' }) : t({ uk: 'Результат', en: 'See result' })} onPress={next} />
-        </View>
+        <Animated.View style={[st.fb, { backgroundColor: good ? c.okSoft : c.redSoft, paddingBottom: insets.bottom + 16, transform: [{ translateY: panel.interpolate({ inputRange: [0, 1], outputRange: [320, 0] }) }] }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Icon name={good ? 'checkmark-circle' : 'close-circle'} size={30} color={good ? c.ok : c.red} />
+            <Text style={[st.fbH, { color: good ? c.ok : c.red }]}>{good ? t({ uk: 'Правильно!', en: 'Correct!' }) : t({ uk: 'Не зовсім', en: 'Not quite' })}</Text>
+            {good && gain > 0 ? <View style={st.xp}><Icon name="flash" size={14} color="#1A1300" /><Text style={st.xpT}>+{gain}</Text></View> : null}
+          </View>
+          {!good && <P style={{ fontFamily: F.semi }}>{t({ uk: 'Відповідь: ', en: 'Answer: ' })}{t(it.q.options[0])}</P>}
+          <P>{t(it.q.explain)}</P>
+          <Press onPress={next} style={[st.fbBtn, { backgroundColor: good ? c.ok : c.red }]}>
+            <Text style={st.fbBtnT}>{last ? t({ uk: 'Результат', en: 'See result' }) : t({ uk: 'Далі', en: 'Continue' })}</Text>
+          </Press>
+        </Animated.View>
       )}
-    </View>
-  );
-}
-
-/** One segment per question, coloured by the answer. */
-function Segments({ run }: { run: Run }) {
-  const { c } = useTheme();
-  const many = run.items.length > 24;
-  if (many) {
-    return <ProgressBar value={(run.n + (run.answers[run.n] !== null ? 1 : 0)) / run.items.length} height={10} />;
-  }
-  return (
-    <View style={{ flexDirection: 'row', gap: 3 }}>
-      {run.items.map((_, i) => {
-        const x = run.answers[i];
-        const bg = x === null ? (i === run.n ? c.mute : c.line) : x === 0 ? c.ok : c.red;
-        return <View key={i} style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: bg }} />;
-      })}
     </View>
   );
 }
@@ -279,91 +236,104 @@ function Result({ run, again, exit }: { run: Run; again: () => void; exit: () =>
   const title = run.kind === 'exam'
     ? (pass ? t({ uk: 'Теорію складено!', en: 'Theory passed!' }) : t({ uk: 'Ще трохи підготовки', en: 'A bit more practice' }))
     : stars >= 2 ? t({ uk: 'Чудова робота!', en: 'Great job!' }) : t({ uk: 'Тренування зараховано', en: 'Practice done' });
+  const mode = run.kind === 'exam' ? t({ uk: 'Пробна атестація', en: 'Mock grading' }) : run.kind === 'quick' ? t({ uk: 'Швидкі 10', en: 'Quick 10' }) : run.kind === 'wrong' ? t({ uk: 'Робота над помилками', en: 'Mistakes review' }) : t(CATEGORIES[run.cat ?? ''] ?? { uk: '', en: '' });
   return (
-    <Screen title={t({ uk: 'Результат', en: 'Result' })} subtitle={run.kind === 'exam' ? t({ uk: 'Пробна атестація', en: 'Mock grading' }) : run.kind === 'quick' ? t({ uk: 'Швидкі 10', en: 'Quick 10' }) : run.kind === 'wrong' ? t({ uk: 'Робота над помилками', en: 'Mistakes review' }) : t(CATEGORIES[run.cat ?? ''] ?? { uk: '', en: '' })}>
-      <Card style={{ alignItems: 'center', gap: 10, paddingVertical: 24 }}>
-        <View style={{ flexDirection: 'row', gap: 6 }}>
-          {[0, 1, 2].map((i) => (
-            <FadeIn key={i} delay={300 + i * 180}><Icon name={i < stars ? 'star' : 'star-outline'} size={34} color={i < stars ? c.gold : c.line} /></FadeIn>
-          ))}
+    <View style={{ flex: 1 }}>
+      <Screen title={title} subtitle={mode}>
+        <View style={{ alignItems: 'center', gap: 14, paddingVertical: 8 }}>
+          <Ring value={pct / 100} size={200} stroke={18} color={pass ? c.ok : c.red}>
+            <Text style={[st.ringV, { color: c.ink }]}>{pct}<Text style={st.ringP}>%</Text></Text>
+            <P small mute>{score} {t({ uk: 'з', en: 'of' })} {run.items.length}</P>
+          </Ring>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {[0, 1, 2].map((i) => (
+              <FadeIn key={i} delay={400 + i * 200}><Icon name="star" size={40} color={i < stars ? c.gold : c.bg2} /></FadeIn>
+            ))}
+          </View>
         </View>
-        <Ring value={pct / 100} size={150} stroke={14} color={pass ? c.ok : c.red}>
-          <Text style={[st.ringV, { color: pass ? c.ok : c.red }]}>{pct}%</Text>
-          <P small mute>{score} / {run.items.length}</P>
-        </Ring>
-        <H size="l" style={{ textAlign: 'center' }}>{title}</H>
-        <View style={[st.stats, { alignSelf: 'stretch' }]}>
-          <View style={st.statFlat}><Icon name="flash" size={18} color={c.gold} /><Text style={st.statV}>+{run.xp}</Text><Text style={st.statL}>XP</Text></View>
-          <View style={st.statFlat}><Icon name="flame" size={18} color={c.red} /><Text style={st.statV}>{run.maxCombo}</Text><Text style={st.statL}>{t({ uk: 'макс. серія', en: 'best combo' })}</Text></View>
-          <View style={st.statFlat}><Icon name="close-circle" size={18} color={c.mute} /><Text style={st.statV}>{missed.length}</Text><Text style={st.statL}>{t({ uk: 'помилок', en: 'mistakes' })}</Text></View>
+        <View style={{ flexDirection: 'row', gap: 12 }}>
+          <Stat icon="flash" color={c.gold} v={`+${run.xp}`} l="XP" />
+          <Stat icon="flame" color={c.red} v={`${run.maxCombo}`} l={t({ uk: 'серія', en: 'combo' })} />
+          <Stat icon="close-circle" color={c.mute} v={`${missed.length}`} l={t({ uk: 'помилок', en: 'mistakes' })} />
         </View>
-        <View style={{ alignSelf: 'stretch', gap: 6 }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <P small style={{ fontFamily: F.semi }}>{t({ uk: 'Рівень', en: 'Level' })} {after.level} · {t(rankOf(after.level))}</P>
+        <Card style={{ gap: 10 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <H size="m">{t({ uk: 'Рівень', en: 'Level' })} {after.level} · {t(rankOf(after.level))}</H>
             {after.level > before.level && <P small style={{ color: c.gold, fontFamily: F.bold }}>{t({ uk: 'Новий рівень!', en: 'Level up!' })}</P>}
           </View>
-          <ProgressBar value={after.frac} color={c.gold} />
-        </View>
-      </Card>
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Button icon="refresh" label={t({ uk: 'Ще раз', en: 'Again' })} onPress={again} style={{ flex: 1 }} />
-        <Button kind="secondary" icon="grid-outline" label={t({ uk: 'До тестів', en: 'All quizzes' })} onPress={exit} style={{ flex: 1 }} />
-      </View>
-      {missed.length > 0 && <H style={{ marginTop: 4 }}>{t({ uk: 'Розбір помилок', en: 'Review' })}</H>}
-      {missed.map((it) => (
-        <Card key={it.q.id} style={{ gap: 6 }}>
-          <P style={{ fontFamily: F.semi }}>{t(it.q.q)}</P>
-          <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-            <Icon name="checkmark-circle" size={18} color={c.ok} />
-            <P style={{ flex: 1, color: c.ok, fontFamily: F.medium }}>{t(it.q.options[0])}</P>
-          </View>
-          <P small mute>{t(it.q.explain)}</P>
+          <ProgressBar value={after.frac} color={c.gold} height={10} />
         </Card>
-      ))}
-    </Screen>
+        <Button icon="refresh" label={t({ uk: 'Ще раз', en: 'Again' })} onPress={again} />
+        <Button kind="secondary" label={t({ uk: 'До всіх тестів', en: 'All quizzes' })} onPress={exit} />
+        {missed.length > 0 && <H size="l" style={{ marginTop: 10 }}>{t({ uk: 'Розбір помилок', en: 'Review' })}</H>}
+        {missed.map((it) => (
+          <Card key={it.q.id} style={{ gap: 8 }}>
+            <H size="m">{t(it.q.q)}</H>
+            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+              <Icon name="checkmark-circle" size={20} color={c.ok} />
+              <P style={{ flex: 1, color: c.ok, fontFamily: F.semi }}>{t(it.q.options[0])}</P>
+            </View>
+            <P mute>{t(it.q.explain)}</P>
+          </Card>
+        ))}
+      </Screen>
+      {stars >= 2 ? <Confetti /> : null}
+    </View>
+  );
+}
+
+function Stat({ icon, color, v, l }: { icon: IconName; color: string; v: string; l: string }) {
+  const st = useStyles(mk);
+  return (
+    <View style={st.stat}>
+      <Icon name={icon} size={20} color={color} />
+      <Text style={st.statV}>{v}</Text>
+      <Text style={st.statL}>{l}</Text>
+    </View>
   );
 }
 
 const mk = (c: Palette, dark: boolean) => StyleSheet.create({
-  stats: { flexDirection: 'row', gap: 10 },
-  stat: { flex: 1, backgroundColor: c.card, borderRadius: R.md, padding: 12, gap: 2, ...shadow(c, dark) },
-  statFlat: { flex: 1, backgroundColor: c.cardAlt, borderRadius: R.md, padding: 12, gap: 2, alignItems: 'center' },
-  statV: { fontFamily: F.display, fontSize: 22, color: c.ink },
-  statL: { fontFamily: F.medium, fontSize: 12, color: c.mute },
-  examWrap: { borderRadius: R.lg, ...shadow(c, dark, 1.6) },
-  exam: { borderRadius: R.lg, padding: 20, flexDirection: 'row', alignItems: 'center', gap: 12, overflow: 'hidden' },
-  examT: { fontFamily: F.display, fontSize: 28, color: '#fff', textTransform: 'uppercase', letterSpacing: 0.5 },
-  examS: { fontFamily: F.medium, fontSize: 14, color: '#ffffffd9' },
-  examGo: { width: 58, height: 58, borderRadius: 29, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', paddingLeft: 4 },
-  bestPill: { flexDirection: 'row', alignSelf: 'flex-start', alignItems: 'center', gap: 5, backgroundColor: '#0000002e', borderRadius: R.pill, paddingHorizontal: 10, paddingVertical: 4, marginTop: 4 },
-  bestT: { fontFamily: F.semi, fontSize: 12, color: '#fff' },
-  tile: { flex: 1, backgroundColor: c.card, borderRadius: R.lg, padding: 16, gap: 4, ...shadow(c, dark) },
-  tileIc: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
-  tileT: { fontFamily: F.display, fontSize: 19, color: c.ink, letterSpacing: 0.3 },
-  badge: { position: 'absolute', top: 12, right: 12, minWidth: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
-  badgeT: { fontFamily: F.bold, fontSize: 12, color: '#fff' },
-  topic: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, minHeight: 60 },
-  topicLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line },
-  topicIc: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  topicT: { fontFamily: F.semi, fontSize: 15, color: c.ink },
-  topicN: { fontFamily: F.medium, fontSize: 13, color: c.mute },
-  runTop: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, paddingVertical: 8 },
-  x: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: c.card },
-  xpPill: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: c.goldSoft, borderRadius: R.pill, paddingHorizontal: 10, minHeight: 32 },
-  xpT: { fontFamily: F.bold, fontSize: 14, color: c.ink },
-  gain: { position: 'absolute', right: 6, top: 0, fontFamily: F.bold, fontSize: 14, color: c.gold },
-  combo: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: c.red, borderRadius: R.pill, paddingHorizontal: 9, paddingVertical: 3 },
-  comboT: { fontFamily: F.bold, fontSize: 13, color: '#fff' },
-  q: { fontFamily: F.display, fontSize: 26, lineHeight: 34, color: c.ink, marginBottom: 4 },
-  opt: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: c.card, borderRadius: R.md, padding: 12, minHeight: 60, borderWidth: 2, borderColor: dark ? c.line : 'transparent', ...(dark ? {} : shadow(c, dark, 0.6)) },
+  goal: { flexDirection: 'row', alignItems: 'center', gap: 18, backgroundColor: dark ? c.card : '#111116', borderRadius: R.lg, padding: 20 },
+  goalE: { fontFamily: F.semi, fontSize: 12, letterSpacing: 0.9, textTransform: 'uppercase', color: '#ffffff99' },
+  goalV: { fontFamily: F.display, fontSize: 30, lineHeight: 36, color: '#fff', letterSpacing: -1 },
+  goalOf: { fontFamily: F.medium, fontSize: 15, color: '#ffffff99', letterSpacing: 0 },
+  day: { width: 22, height: 22, borderRadius: 11, backgroundColor: '#ffffff1f', alignItems: 'center', justifyContent: 'center' },
+  dayT: { fontFamily: F.medium, fontSize: 10, color: '#ffffff99' },
+  examWrap: { borderRadius: R.xl, shadowColor: '#F0243A', shadowOpacity: 0.35, shadowRadius: 24, shadowOffset: { width: 0, height: 12 }, elevation: 8 },
+  exam: { borderRadius: R.xl, padding: 22, gap: 14, overflow: 'hidden' },
+  examArt: { position: 'absolute', right: -34, top: -18 },
+  examTag: { alignSelf: 'flex-start', backgroundColor: '#00000033', borderRadius: R.pill, paddingHorizontal: 12, paddingVertical: 6 },
+  examTagT: { fontFamily: F.semi, fontSize: 12, color: '#fff', letterSpacing: 0.3 },
+  examT: { fontFamily: F.display, fontSize: 38, lineHeight: 40, color: '#fff', letterSpacing: -1.4 },
+  examS: { flex: 1, fontFamily: F.medium, fontSize: 15, color: '#ffffffd9' },
+  examGo: { width: 52, height: 52, borderRadius: 26, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  tile: { flex: 1, height: 150, borderRadius: R.lg, padding: 18, justifyContent: 'space-between', overflow: 'hidden' },
+  tileArt: { position: 'absolute', right: -18, bottom: -18 },
+  tileT: { fontFamily: F.display, fontSize: 21, letterSpacing: -0.6 },
+  tileS: { fontFamily: F.medium, fontSize: 13, opacity: 0.75 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  topic: { width: '30%', flexGrow: 1, backgroundColor: c.card, borderRadius: R.lg, paddingVertical: 16, paddingHorizontal: 8, alignItems: 'center', gap: 6, ...shadow(c, dark, 0.6) },
+  topicT: { fontFamily: F.semi, fontSize: 14, color: c.ink, letterSpacing: -0.2, marginTop: 4 },
+  topicN: { fontFamily: F.medium, fontSize: 12, color: c.mute },
+  runTop: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, height: 56 },
+  x: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  combo: { flexDirection: 'row', alignItems: 'center', gap: 2, minWidth: 40, justifyContent: 'flex-end' },
+  comboT: { fontFamily: F.bold, fontSize: 17 },
+  q: { fontFamily: F.display, fontSize: 28, lineHeight: 35, color: c.ink, letterSpacing: -0.8 },
+  opt: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: c.card, borderRadius: 22, paddingHorizontal: 20, paddingVertical: 14, minHeight: 66, borderWidth: 2, borderColor: dark ? c.line : c.card, ...shadow(c, dark, 0.6) },
   optOk: { borderColor: c.ok, backgroundColor: c.okSoft },
   optBad: { borderColor: c.red, backgroundColor: c.redSoft },
-  letter: { width: 34, height: 34, borderRadius: 10, backgroundColor: c.bg2, alignItems: 'center', justifyContent: 'center' },
-  letterT: { fontFamily: F.bold, fontSize: 15, color: c.ink },
-  optT: { flex: 1, fontFamily: F.medium, fontSize: 16, lineHeight: 22, color: c.ink },
-  explain: { borderRadius: R.md, borderWidth: 1, padding: 14, gap: 8 },
-  explainH: { flex: 1, fontFamily: F.display, fontSize: 20, letterSpacing: 0.3 },
-  explainXp: { fontFamily: F.bold, fontSize: 15 },
-  bottom: { paddingHorizontal: 16, paddingTop: 12, backgroundColor: c.bg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line },
-  ringV: { fontFamily: F.display, fontSize: 40 },
+  optT: { flex: 1, fontFamily: F.semi, fontSize: 17, lineHeight: 23, color: c.ink, letterSpacing: -0.2 },
+  fb: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: R.xl, borderTopRightRadius: R.xl, padding: 20, gap: 10 },
+  fbH: { flex: 1, fontFamily: F.display, fontSize: 24, letterSpacing: -0.6 },
+  xp: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: c.gold, borderRadius: R.pill, paddingHorizontal: 10, paddingVertical: 5 },
+  xpT: { fontFamily: F.bold, fontSize: 14, color: '#1A1300' },
+  fbBtn: { minHeight: 58, borderRadius: R.pill, alignItems: 'center', justifyContent: 'center', marginTop: 6 },
+  fbBtnT: { fontFamily: F.bold, fontSize: 17, color: dark ? '#000' : '#fff', letterSpacing: -0.2 },
+  ringV: { fontFamily: F.display, fontSize: 64, lineHeight: 70, letterSpacing: -3 },
+  ringP: { fontSize: 28, letterSpacing: 0 },
+  stat: { flex: 1, backgroundColor: c.card, borderRadius: R.lg, padding: 16, gap: 4, ...shadow(c, dark, 0.6) },
+  statV: { fontFamily: F.display, fontSize: 26, color: c.ink, letterSpacing: -0.8 },
+  statL: { fontFamily: F.medium, fontSize: 13, color: c.mute },
 });
