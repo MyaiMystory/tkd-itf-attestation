@@ -106,7 +106,7 @@ export function createAthlete(): Athlete {
     g.setAttribute('skinWeight', new THREE.BufferAttribute(w, 4));
     const col = 'col' in p ? (p as { col: string }).col : null;
     let hemTop: number | null = null;
-    if (!col && p.name === 'jacket') {
+    if (!col && p.name === 'skirt') {
       // ITF dan dobok: the jacket hem carries a black band (reference photos in the project files).
       // Coloured per pixel from the rest-pose height, so the edge stays straight on a coarse mesh.
       let minY = Infinity;
