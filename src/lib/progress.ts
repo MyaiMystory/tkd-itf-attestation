@@ -14,13 +14,19 @@ export interface Progress {
   lastDay: string | null;
   /** best combo of correct answers in a row */
   bestStreak: number;
+  /** XP earned per day (last 14 days), key = dayKey() */
+  log: Record<string, number>;
+  /** total answers given */
+  answered: number;
+  /** mock gradings passed */
+  passed: number;
 }
-const EMPTY: Progress = { cat: {}, wrong: [], exams: [], xp: 0, days: 0, lastDay: null, bestStreak: 0 };
+const EMPTY: Progress = { cat: {}, wrong: [], exams: [], xp: 0, days: 0, lastDay: null, bestStreak: 0, log: {}, answered: 0, passed: 0 };
 
 export const loadProgress = async (): Promise<Progress> => ({ ...EMPTY, ...(await load<Partial<Progress>>('progress', {})) });
 export const resetProgress = () => save('progress', EMPTY);
 
-const dayKey = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+export const dayKey = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 
 /** XP for one correct answer at the given combo (1 = first in a row). */
 export const xpFor = (combo: number) => 10 + Math.min(10, Math.max(0, combo - 1) * 2);
@@ -35,7 +41,11 @@ export async function recordAnswer(id: string, cat: string, ok: boolean, xp = 0,
   p.wrong = [...w];
   p.xp += xp;
   p.bestStreak = Math.max(p.bestStreak, combo);
+  p.answered += 1;
   const today = dayKey();
+  p.log = { ...p.log, [today]: (p.log[today] ?? 0) + xp };
+  const keep = Object.keys(p.log).slice(-14);
+  p.log = Object.fromEntries(keep.map((k) => [k, p.log[k]]));
   if (p.lastDay !== today) {
     const y = new Date(); y.setDate(y.getDate() - 1);
     p.days = p.lastDay === dayKey(y) ? p.days + 1 : 1;
@@ -47,6 +57,9 @@ export async function recordExam(gup: number, pct: number, bonusXp = 0): Promise
   const p = await loadProgress();
   p.exams = [...p.exams, { date: new Date().toLocaleDateString(), gup, pct }].slice(-30);
   p.xp += bonusXp;
+  if (bonusXp > 0) p.passed += 1;
+  const today = dayKey();
+  p.log = { ...p.log, [today]: (p.log[today] ?? 0) + bonusXp };
   await save('progress', p);
 }
 
@@ -65,3 +78,27 @@ const RANKS: [number, L10n][] = [
   [12, { uk: 'Майстер', en: 'Master' }],
 ];
 export const rankOf = (level: number) => [...RANKS].reverse().find(([l]) => level >= l)![1];
+
+/** XP to earn per day to close the daily ring. */
+export const DAILY_GOAL = 100;
+/** XP per day for the last 7 days, oldest first. */
+export function week(p: Progress) {
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(); d.setDate(d.getDate() - (6 - i));
+    return { date: d, xp: p.log[dayKey(d)] ?? 0 };
+  });
+}
+export interface Badge { id: string; icon: string; name: L10n; hint: L10n; done: boolean }
+export function badges(p: Progress): Badge[] {
+  const lv = levelOf(p.xp).level;
+  return [
+    { id: 'first', icon: 'rocket', name: { uk: 'Перший крок', en: 'First step' }, hint: { uk: 'Дайте першу відповідь', en: 'Answer your first question' }, done: p.answered >= 1 },
+    { id: 'combo5', icon: 'flame', name: { uk: 'Серія 5', en: 'Combo 5' }, hint: { uk: '5 правильних поспіль', en: '5 correct in a row' }, done: p.bestStreak >= 5 },
+    { id: 'combo10', icon: 'bonfire', name: { uk: 'Серія 10', en: 'Combo 10' }, hint: { uk: '10 правильних поспіль', en: '10 correct in a row' }, done: p.bestStreak >= 10 },
+    { id: 'exam', icon: 'ribbon', name: { uk: 'Атестований', en: 'Graded' }, hint: { uk: 'Складіть пробну атестацію', en: 'Pass a mock grading' }, done: p.passed >= 1 || p.exams.some((e) => e.pct >= 70) },
+    { id: 'days3', icon: 'calendar', name: { uk: '3 дні поспіль', en: '3-day streak' }, hint: { uk: 'Тренуйтесь 3 дні поспіль', en: 'Practise 3 days in a row' }, done: p.days >= 3 },
+    { id: 'days7', icon: 'trophy', name: { uk: 'Тиждень', en: 'Full week' }, hint: { uk: 'Тренуйтесь 7 днів поспіль', en: 'Practise 7 days in a row' }, done: p.days >= 7 },
+    { id: 'hundred', icon: 'barbell', name: { uk: '100 відповідей', en: '100 answers' }, hint: { uk: 'Дайте 100 відповідей', en: 'Give 100 answers' }, done: p.answered >= 100 },
+    { id: 'lvl5', icon: 'star', name: { uk: 'Рівень 5', en: 'Level 5' }, hint: { uk: 'Досягніть 5 рівня', en: 'Reach level 5' }, done: lv >= 5 },
+  ];
+}

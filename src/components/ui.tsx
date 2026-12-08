@@ -1,18 +1,18 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
+import { BlurView } from 'expo-blur';
 import { useCallback, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import {
-  Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, View,
-  type GestureResponderEvent, type PressableProps, type ScrollViewProps, type StyleProp, type TextStyle, type ViewStyle,
+  Animated, Dimensions, Easing, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, StyleSheet, Text, View,
+  type GestureResponderEvent, type PressableProps, type StyleProp, type TextStyle, type ViewStyle,
 } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
 import { GUPS } from '../content/reference';
 import { tap } from '../lib/feedback';
-import { levelOf, loadProgress } from '../lib/progress';
+import { loadProgress } from '../lib/progress';
 import { useSettings } from '../lib/settings';
-import { F, R, shadow, useStyles, useTheme, type Palette, type ThemeMode } from '../lib/theme';
+import { F, R, TAB_SPACE, shadow, useStyles, useTheme, type Palette, type ThemeMode } from '../lib/theme';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 export const Icon = Ionicons;
@@ -68,7 +68,7 @@ export function ProgressBar({ value, color, height = 8, track }: { value: number
 
 const ACircle = Animated.createAnimatedComponent(Circle);
 /** Circular progress ring with a label in the middle. */
-export function Ring({ value, size = 120, stroke = 12, color, children }: { value: number; size?: number; stroke?: number; color?: string; children?: ReactNode }) {
+export function Ring({ value, size = 120, stroke = 12, color, track, children }: { value: number; size?: number; stroke?: number; color?: string; track?: string; children?: ReactNode }) {
   const { c } = useTheme();
   const r = (size - stroke) / 2, len = 2 * Math.PI * r;
   const v = useRef(new Animated.Value(0)).current;
@@ -78,7 +78,7 @@ export function Ring({ value, size = 120, stroke = 12, color, children }: { valu
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
-        <Circle cx={size / 2} cy={size / 2} r={r} stroke={c.line} strokeWidth={stroke} fill="none" />
+        <Circle cx={size / 2} cy={size / 2} r={r} stroke={track ?? c.bg2} strokeWidth={stroke} fill="none" />
         <ACircle
           cx={size / 2} cy={size / 2} r={r} stroke={color ?? c.red} strokeWidth={stroke} fill="none" strokeLinecap="round"
           strokeDasharray={`${len} ${len}`}
@@ -164,141 +164,233 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
 
 /* ───────────── screen chrome ───────────── */
 
-/** Tiny emblem: the red/blue taegeuk split used by ITF-style branding. */
-export function Emblem({ size = 30 }: { size?: number }) {
+/** Frosted-glass surface (real blur on iOS/web, tinted fallback elsewhere). */
+export function Glass({ children, style, radius = R.lg, intensity = 50 }: { children?: ReactNode; style?: StyleProp<ViewStyle>; radius?: number; intensity?: number }) {
+  const { c, dark } = useTheme();
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden', transform: [{ rotate: '-30deg' }], borderWidth: 2, borderColor: '#fff' }}>
-      <View style={{ flex: 1, backgroundColor: '#E63946' }} />
-      <View style={{ flex: 1, backgroundColor: '#2F5BEA' }} />
+    <View style={[{ borderRadius: radius, overflow: 'hidden' }, style]}>
+      <BlurView intensity={intensity} tint={dark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: c.glass }]} />
+      {children}
     </View>
   );
 }
 
-/** Gradient header with brand, XP level and target-belt/settings button. */
-export function Header({ title, subtitle, right }: { title: string; subtitle?: string; right?: ReactNode }) {
+/** Belt pill (opens settings) on the left, streak and XP counters on the right. */
+export function TopStats({ onDark }: { onDark?: boolean }) {
   const st = useStyles(mk);
   const { c } = useTheme();
   const { gup, t } = useSettings();
-  const insets = useSafeAreaInsets();
-  const [xp, setXp] = useState(0);
+  const [p, setP] = useState({ xp: 0, days: 0 });
   const [open, setOpen] = useState(false);
-  useFocusEffect(useCallback(() => { loadProgress().then((p) => setXp(p.xp)); }, []));
-  const lv = levelOf(xp);
+  useFocusEffect(useCallback(() => { loadProgress().then((x) => setP({ xp: x.xp, days: x.days })); }, []));
+  const ink = onDark ? '#fff' : c.ink;
   return (
-    <LinearGradient colors={[c.heroA, c.heroB]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[st.hero, { paddingTop: insets.top + 10 }]}>
-      <View style={st.heroRow}>
-        <Emblem />
-        <Text style={st.brand}>TKD ITF</Text>
-        <View style={{ flex: 1 }} />
-        <View style={st.lvl} accessibilityLabel={`${t({ uk: 'Рівень', en: 'Level' })} ${lv.level}, ${xp} XP`}>
-          <Icon name="flash" size={14} color="#FFC233" />
-          <Text style={st.lvlT}>{t({ uk: 'Рів.', en: 'Lv' })} {lv.level}</Text>
-          <View style={{ width: 34 }}><ProgressBar value={lv.frac} height={4} color="#FFC233" track="#ffffff33" /></View>
-        </View>
-        <Press onPress={() => setOpen(true)} style={st.beltBtn} accessibilityLabel={t({ uk: 'Налаштування і цільовий пояс', en: 'Settings and target belt' })}>
-          <Belt gup={gup} w={22} h={9} />
-          <Icon name="settings-sharp" size={16} color="#fff" />
-        </Press>
+    <>
+      <Press onPress={() => setOpen(true)} style={[st.beltBtn, onDark && { backgroundColor: '#ffffff24' }]} accessibilityLabel={t({ uk: 'Налаштування і цільовий пояс', en: 'Settings and target belt' })}>
+        <Belt gup={gup} w={26} h={10} />
+        <Text style={[st.beltBtnT, { color: ink }]}>{gupLabel(gup, t)}</Text>
+        <Icon name="chevron-down" size={14} color={ink} />
+      </Press>
+      <View style={{ flex: 1 }} />
+      <View style={st.stat} accessibilityLabel={`${p.days} ${t({ uk: 'днів поспіль', en: 'day streak' })}`}>
+        <Icon name="flame" size={18} color={c.red} /><Text style={[st.statT, { color: ink }]}>{p.days}</Text>
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: 14 }}>
-        <View style={{ flex: 1 }}>
-          <Text style={st.heroTitle}>{title}</Text>
-          {subtitle ? <Text style={st.heroSub}>{subtitle}</Text> : null}
-        </View>
-        {right}
+      <View style={st.stat} accessibilityLabel={`${p.xp} XP`}>
+        <Icon name="flash" size={18} color={c.gold} /><Text style={[st.statT, { color: ink }]}>{p.xp}</Text>
       </View>
       <SettingsSheet open={open} onClose={() => setOpen(false)} />
-    </LinearGradient>
+    </>
   );
 }
 
-export function Screen({ title, subtitle, right, children, scroll = true, scrollProps, trigger }: {
-  title: string; subtitle?: string; right?: ReactNode; children: ReactNode; scroll?: boolean; scrollProps?: ScrollViewProps; trigger?: unknown;
-}) {
+/** Screen with an iOS-style large title that collapses into a frosted top bar on scroll. */
+export function Screen({ title, subtitle, children, trigger }: { title: string; subtitle?: string; children: ReactNode; trigger?: unknown }) {
+  const st = useStyles(mk);
   const { c } = useTheme();
+  const insets = useSafeAreaInsets();
+  const y = useRef(new Animated.Value(0)).current;
+  const BAR = 54;
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <Header title={title} subtitle={subtitle} right={right} />
-      {scroll ? (
-        <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 32 }} keyboardShouldPersistTaps="handled" {...scrollProps}>
-          <FadeIn trigger={trigger} style={{ gap: 14 }}>{children}</FadeIn>
-        </ScrollView>
-      ) : children}
+      <Animated.ScrollView
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y } } }], { useNativeDriver: true })}
+        scrollEventThrottle={16}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingTop: insets.top + BAR + 8, paddingHorizontal: 20, paddingBottom: TAB_SPACE + insets.bottom + 16, gap: 16 }}
+      >
+        <Animated.View style={{
+          opacity: y.interpolate({ inputRange: [0, 50], outputRange: [1, 0], extrapolate: 'clamp' }),
+          transform: [{ scale: y.interpolate({ inputRange: [-120, 0], outputRange: [1.12, 1], extrapolateRight: 'clamp' }) }],
+          transformOrigin: 'left bottom',
+        }}>
+          <Text style={st.big} accessibilityRole="header">{title}</Text>
+          {subtitle ? <Text style={st.bigSub}>{subtitle}</Text> : null}
+        </Animated.View>
+        <FadeIn trigger={trigger} style={{ gap: 16 }}>{children}</FadeIn>
+      </Animated.ScrollView>
+
+      <View style={[st.bar, { height: insets.top + BAR, paddingTop: insets.top }]}>
+        <Animated.View style={[StyleSheet.absoluteFill, { opacity: y.interpolate({ inputRange: [8, 50], outputRange: [0, 1], extrapolate: 'clamp' }) }]}>
+          <Glass radius={0} intensity={70} style={StyleSheet.absoluteFill} />
+          <View style={st.barLine} />
+        </Animated.View>
+        <View style={st.barRow}>
+          <TopStats />
+          <Animated.Text pointerEvents="none" numberOfLines={1} style={[st.barTitle, {
+            opacity: y.interpolate({ inputRange: [40, 70], outputRange: [0, 1], extrapolate: 'clamp' }),
+            transform: [{ translateY: y.interpolate({ inputRange: [40, 70], outputRange: [8, 0], extrapolate: 'clamp' }) }],
+          }]}>{title}</Animated.Text>
+        </View>
+      </View>
     </View>
   );
 }
 
-/** Bottom sheet: language, theme and the belt you are preparing for. */
-export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+/** Bottom sheet with spring-in, scrim and drag-to-dismiss on the handle. */
+export function Sheet({ open, onClose, children, title }: { open: boolean; onClose: () => void; children: ReactNode; title?: string }) {
   const st = useStyles(mk);
   const { c } = useTheme();
-  const { lang, setLang, gup, setGup, theme, setTheme, t } = useSettings();
+  const insets = useSafeAreaInsets();
+  const H = Dimensions.get('window').height;
+  const ty = useRef(new Animated.Value(H)).current;
+  const [shown, setShown] = useState(open);
+  useEffect(() => {
+    if (open) {
+      setShown(true);
+      Animated.spring(ty, { toValue: 0, useNativeDriver: true, damping: 22, stiffness: 240, mass: 0.9 }).start();
+    } else if (shown) {
+      Animated.timing(ty, { toValue: H, duration: 220, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(() => setShown(false));
+    }
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pan = useRef(PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 4,
+    onPanResponderMove: (_, g) => { if (g.dy > 0) ty.setValue(g.dy); },
+    onPanResponderRelease: (_, g) => {
+      if (g.dy > 110 || g.vy > 0.9) onCloseRef.current();
+      else Animated.spring(ty, { toValue: 0, useNativeDriver: true, damping: 22, stiffness: 240 }).start();
+    },
+  })).current;
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   return (
-    <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={st.scrim} onPress={onClose} accessibilityLabel={t({ uk: 'Закрити', en: 'Close' })} />
-      <SafeAreaView edges={['bottom']} style={st.sheet}>
-        <View style={st.grab} />
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <H style={{ flex: 1 }}>{t({ uk: 'Налаштування', en: 'Settings' })}</H>
-          <Press onPress={onClose} style={st.close} accessibilityLabel={t({ uk: 'Закрити', en: 'Close' })}><Icon name="close" size={22} color={c.ink} /></Press>
-        </View>
-        <Eyebrow style={{ marginTop: 14 }}>{t({ uk: 'Мова', en: 'Language' })}</Eyebrow>
-        <Segmented value={lang} onChange={setLang} options={[['uk', 'Українська'], ['en', 'English']]} />
-        <Eyebrow style={{ marginTop: 14 }}>{t({ uk: 'Тема', en: 'Theme' })}</Eyebrow>
-        <Segmented<ThemeMode> value={theme} onChange={setTheme} options={[['system', t({ uk: 'Авто', en: 'Auto' })], ['light', t({ uk: 'Світла', en: 'Light' })], ['dark', t({ uk: 'Темна', en: 'Dark' })]]} />
-        <Eyebrow style={{ marginTop: 14 }}>{t({ uk: 'Готуюсь до атестації на', en: 'Preparing for' })}</Eyebrow>
-        <View style={st.beltGrid}>
-          {GUPS.map((g) => (
-            <Press key={g.gup} accessibilityLabel={t(g.name)} accessibilityState={{ selected: gup === g.gup }} onPress={() => setGup(g.gup)} style={[st.beltCell, gup === g.gup && st.beltCellOn]}>
-              <Belt gup={g.gup} w={40} h={12} />
-              <Text style={st.beltCellT}>{gupLabel(g.gup, t)}</Text>
-            </Press>
-          ))}
-        </View>
-        <Button label={t({ uk: 'Готово', en: 'Done' })} onPress={onClose} style={{ marginTop: 16 }} />
-      </SafeAreaView>
+    <Modal visible={shown} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end' }}>
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: ty.interpolate({ inputRange: [0, H], outputRange: [0.55, 0], extrapolate: 'clamp' }) }]}>
+          <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close" />
+        </Animated.View>
+        <Animated.View style={[st.sheet, { paddingBottom: insets.bottom + 20, maxHeight: H - insets.top - 40, transform: [{ translateY: ty }] }]}>
+          <View {...pan.panHandlers} style={st.sheetHead}>
+            <View style={st.grab} />
+            {title ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch' }}>
+                <Text style={[st.hl, { flex: 1 }]}>{title}</Text>
+                <Press onPress={onClose} style={st.close} accessibilityLabel="Close"><Icon name="close" size={20} color={c.ink} /></Press>
+              </View>
+            ) : null}
+          </View>
+          {children}
+        </Animated.View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
 
+/** Language, theme and the belt you are preparing for. */
+export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const st = useStyles(mk);
+  const { lang, setLang, gup, setGup, theme, setTheme, t } = useSettings();
+  return (
+    <Sheet open={open} onClose={onClose} title={t({ uk: 'Налаштування', en: 'Settings' })}>
+      <Eyebrow style={{ marginTop: 6 }}>{t({ uk: 'Готуюсь до атестації на', en: 'Preparing for' })}</Eyebrow>
+      <View style={st.beltGrid}>
+        {GUPS.map((g) => (
+          <Press key={g.gup} accessibilityLabel={t(g.name)} accessibilityState={{ selected: gup === g.gup }} onPress={() => setGup(g.gup)} style={[st.beltCell, gup === g.gup && st.beltCellOn]}>
+            <Belt gup={g.gup} w={44} h={13} />
+            <Text style={st.beltCellT}>{gupLabel(g.gup, t)}</Text>
+          </Press>
+        ))}
+      </View>
+      <Eyebrow style={{ marginTop: 18 }}>{t({ uk: 'Мова', en: 'Language' })}</Eyebrow>
+      <Segmented value={lang} onChange={setLang} options={[['uk', 'Українська'], ['en', 'English']]} />
+      <Eyebrow style={{ marginTop: 18 }}>{t({ uk: 'Тема', en: 'Theme' })}</Eyebrow>
+      <Segmented<ThemeMode> value={theme} onChange={setTheme} options={[['system', t({ uk: 'Авто', en: 'Auto' })], ['light', t({ uk: 'Світла', en: 'Light' })], ['dark', t({ uk: 'Темна', en: 'Dark' })]]} />
+    </Sheet>
+  );
+}
+
+/** One-shot confetti burst from the top of the screen. */
+export function Confetti({ count = 36 }: { count?: number }) {
+  const { width, height } = Dimensions.get('window');
+  const v = useRef(new Animated.Value(0)).current;
+  const bits = useRef(Array.from({ length: count }, (_, i) => ({
+    x: Math.random() * width, dx: (Math.random() - 0.5) * 160, rot: Math.random() * 720 - 360,
+    delay: Math.random() * 0.35, w: 6 + Math.random() * 6, h: 10 + Math.random() * 8,
+    col: ['#FF3B50', '#5C86FF', '#FFD23F', '#32D56F', '#FFFFFF'][i % 5],
+  }))).current;
+  useEffect(() => { Animated.timing(v, { toValue: 1, duration: 2600, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(); }, [v]);
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      {bits.map((b, i) => {
+        const p = v.interpolate({ inputRange: [b.delay, 1], outputRange: [0, 1], extrapolate: 'clamp' });
+        return (
+          <Animated.View key={i} style={{
+            position: 'absolute', left: b.x, top: -20, width: b.w, height: b.h, borderRadius: 2, backgroundColor: b.col,
+            opacity: p.interpolate({ inputRange: [0, 0.8, 1], outputRange: [1, 1, 0] }),
+            transform: [
+              { translateY: p.interpolate({ inputRange: [0, 1], outputRange: [0, height * 0.85] }) },
+              { translateX: p.interpolate({ inputRange: [0, 1], outputRange: [0, b.dx] }) },
+              { rotate: p.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${b.rot}deg`] }) },
+            ],
+          }} />
+        );
+      })}
+    </View>
+  );
+}
+
 const mk = (c: Palette, dark: boolean) => StyleSheet.create({
-  card: { backgroundColor: c.card, borderRadius: R.lg, padding: 16, ...shadow(c, dark) },
-  hxl: { fontFamily: F.display, fontSize: 30, color: c.ink, letterSpacing: 0.3 },
-  hl: { fontFamily: F.display, fontSize: 22, color: c.ink, letterSpacing: 0.3 },
-  hm: { fontFamily: F.semi, fontSize: 16, color: c.ink },
-  body: { fontFamily: F.body, fontSize: 16, lineHeight: 23, color: c.ink },
+  card: { backgroundColor: c.card, borderRadius: R.lg, padding: 20, ...shadow(c, dark) },
+  hxl: { fontFamily: F.display, fontSize: 32, lineHeight: 38, color: c.ink, letterSpacing: -0.8 },
+  hl: { fontFamily: F.display, fontSize: 22, lineHeight: 28, color: c.ink, letterSpacing: -0.4 },
+  hm: { fontFamily: F.semi, fontSize: 17, lineHeight: 22, color: c.ink, letterSpacing: -0.2 },
+  body: { fontFamily: F.body, fontSize: 16, lineHeight: 24, color: c.ink },
   small: { fontFamily: F.body, fontSize: 13, lineHeight: 18, color: c.ink },
   mute: { color: c.mute },
-  eyebrow: { fontFamily: F.semi, fontSize: 12, letterSpacing: 1.2, textTransform: 'uppercase', color: c.mute, marginBottom: 8 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: c.cardAlt, borderColor: c.line, borderWidth: 1, borderRadius: R.pill, paddingHorizontal: 14, minHeight: 40 },
-  chipOn: { backgroundColor: c.ink, borderColor: c.ink },
-  chipT: { fontFamily: F.medium, fontSize: 14, color: c.ink },
-  btn: { flexDirection: 'row', gap: 8, borderRadius: R.md, minHeight: 52, paddingHorizontal: 20, justifyContent: 'center', alignItems: 'center' },
-  btnP: { backgroundColor: c.red },
-  btnS: { backgroundColor: c.cardAlt, borderWidth: 1, borderColor: c.line },
+  eyebrow: { fontFamily: F.semi, fontSize: 12, letterSpacing: 0.9, textTransform: 'uppercase', color: c.mute, marginBottom: 10 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: c.card, borderRadius: R.pill, paddingHorizontal: 16, minHeight: 44, ...shadow(c, dark, 0.5) },
+  chipOn: { backgroundColor: c.ink },
+  chipT: { fontFamily: F.semi, fontSize: 14, color: c.ink },
+  btn: { flexDirection: 'row', gap: 8, borderRadius: R.pill, minHeight: 58, paddingHorizontal: 24, justifyContent: 'center', alignItems: 'center' },
+  btnP: { backgroundColor: c.red, shadowColor: c.red, shadowOpacity: 0.35, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 6 },
+  btnS: { backgroundColor: c.cardAlt },
   btnG: { backgroundColor: 'transparent' },
-  btnT: { fontFamily: F.semi, fontSize: 16 },
-  belt: { borderRadius: 3, borderWidth: 1, borderColor: '#0003', overflow: 'hidden' },
+  btnT: { fontFamily: F.bold, fontSize: 17, letterSpacing: -0.2 },
+  belt: { borderRadius: 4, borderWidth: StyleSheet.hairlineWidth, borderColor: '#0004', overflow: 'hidden' },
   stripe: { position: 'absolute', right: '18%', top: 0, bottom: 0 },
-  seg: { flexDirection: 'row', backgroundColor: c.bg2, borderRadius: R.md, padding: 4, gap: 4 },
-  segB: { flex: 1, minHeight: 42, borderRadius: R.sm, alignItems: 'center', justifyContent: 'center' },
-  segOn: { backgroundColor: c.card, ...shadow(c, dark, 0.6) },
-  segT: { fontFamily: F.medium, fontSize: 14, color: c.mute },
+  seg: { flexDirection: 'row', backgroundColor: c.cardAlt, borderRadius: R.md, padding: 4, gap: 4 },
+  segB: { flex: 1, minHeight: 44, borderRadius: R.sm + 2, alignItems: 'center', justifyContent: 'center' },
+  segOn: { backgroundColor: dark ? '#34343C' : c.card, ...shadow(c, dark, 0.5) },
+  segT: { fontFamily: F.medium, fontSize: 15, color: c.mute },
   segTOn: { color: c.ink, fontFamily: F.semi },
-  hero: { paddingHorizontal: 18, paddingBottom: 20, borderBottomLeftRadius: R.xl, borderBottomRightRadius: R.xl },
-  heroRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  brand: { fontFamily: F.display, fontSize: 18, color: '#fff', letterSpacing: 1.5 },
-  lvl: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#ffffff1f', borderRadius: R.pill, paddingHorizontal: 10, minHeight: 34 },
-  lvlT: { fontFamily: F.semi, fontSize: 13, color: '#fff' },
-  beltBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#ffffff1f', borderRadius: R.pill, paddingHorizontal: 12, minHeight: 40 },
-  heroTitle: { fontFamily: F.display, fontSize: 34, color: '#fff', textTransform: 'uppercase', letterSpacing: 0.8, lineHeight: 42 },
-  heroSub: { fontFamily: F.body, fontSize: 14, color: '#ffffffb3', marginTop: 2 },
-  scrim: { flex: 1, backgroundColor: '#0009' },
-  sheet: { backgroundColor: c.card, borderTopLeftRadius: R.xl, borderTopRightRadius: R.xl, padding: 20, paddingTop: 10 },
-  grab: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: c.line, marginBottom: 12 },
-  close: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: c.cardAlt },
+  big: { fontFamily: F.display, fontSize: 40, lineHeight: 46, color: c.ink, letterSpacing: -1.4 },
+  bigSub: { fontFamily: F.body, fontSize: 16, lineHeight: 22, color: c.mute, marginTop: 4 },
+  bar: { position: 'absolute', top: 0, left: 0, right: 0 },
+  barLine: { position: 'absolute', left: 0, right: 0, bottom: 0, height: StyleSheet.hairlineWidth, backgroundColor: c.line },
+  barRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20 },
+  barTitle: { position: 'absolute', left: 130, right: 130, textAlign: 'center', fontFamily: F.semi, fontSize: 17, color: c.ink, letterSpacing: -0.3 },
+  beltBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: c.card, borderRadius: R.pill, paddingHorizontal: 14, minHeight: 40, ...shadow(c, dark, 0.5) },
+  beltBtnT: { fontFamily: F.semi, fontSize: 14 },
+  stat: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 40 },
+  statT: { fontFamily: F.bold, fontSize: 16, letterSpacing: -0.3 },
+  sheet: { backgroundColor: dark ? '#17171B' : c.card, borderTopLeftRadius: R.xl, borderTopRightRadius: R.xl, paddingHorizontal: 20 },
+  sheetHead: { alignItems: 'center', paddingTop: 10, paddingBottom: 8 },
+  grab: { width: 40, height: 5, borderRadius: 3, backgroundColor: c.line, marginBottom: 12 },
+  close: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: c.cardAlt },
   beltGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  beltCell: { width: '31%', flexGrow: 1, alignItems: 'center', gap: 6, paddingVertical: 10, borderRadius: R.md, backgroundColor: c.cardAlt, borderWidth: 2, borderColor: 'transparent' },
+  beltCell: { width: '22%', flexGrow: 1, alignItems: 'center', gap: 8, paddingVertical: 12, borderRadius: R.md, backgroundColor: c.cardAlt, borderWidth: 2, borderColor: 'transparent' },
   beltCellOn: { borderColor: c.red, backgroundColor: c.redSoft },
   beltCellT: { fontFamily: F.medium, fontSize: 13, color: c.ink },
 });

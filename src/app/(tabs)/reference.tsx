@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Belt, Card, Chip, FadeIn, Icon, P, Screen, gupLabel, type IconName } from '../../components/ui';
 import { COUNTING, GUPS, TENETS, TERMS, TULS } from '../../content/reference';
 import { useSettings } from '../../lib/settings';
-import { F, R, useStyles, useTheme, type Palette } from '../../lib/theme';
+import { F, R, shadow, useStyles, useTheme, type Palette } from '../../lib/theme';
 
 type Tab = 'tuls' | 'terms' | 'tenets' | 'count' | 'belts' | 'notes';
 const TABS: [Tab, IconName, string, string][] = [
@@ -47,11 +47,11 @@ export default function Reference() {
           <TextInput value={q} onChangeText={setQ} placeholder={t({ uk: 'Пошук терміну', en: 'Search a term' })} placeholderTextColor={c.mute} style={st.input} />
           {q ? <Icon name="close-circle" size={18} color={c.mute} onPress={() => setQ('')} /> : null}
         </View>
-        <Card style={{ paddingVertical: 4 }}>
+        <Card style={{ paddingVertical: 6 }}>
           {f.length ? f.map((x, i) => (
             <View key={x.korean} style={[st.term, i > 0 && st.line]}>
               <Text style={st.termK}>{lang === 'uk' ? x.term.uk : x.korean}</Text>
-              <P style={{ flex: 1 }}>{t(x.meaning)}</P>
+              <P mute>{t(x.meaning)}</P>
             </View>
           )) : <P mute style={{ padding: 12 }}>{t({ uk: 'Нічого не знайдено', en: 'Nothing found' })}</P>}
         </Card>
@@ -84,7 +84,7 @@ export default function Reference() {
     );
   } else if (tab === 'belts') {
     body = (
-      <Card style={{ paddingVertical: 4 }}>
+      <Card style={{ paddingVertical: 6 }}>
         {GUPS.map((g, i) => (
           <View key={g.gup} style={[st.beltRow, i > 0 && st.line]}>
             <Belt gup={g.gup} w={64} h={16} />
@@ -112,35 +112,35 @@ export default function Reference() {
       subtitle={t({ uk: 'Тулі, терміни, принципи й пояси', en: 'Patterns, terms, tenets and belts' })}
       trigger={tab}
     >
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginHorizontal: -16 }}>
-        <View style={{ width: 8 }} />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 6 }} style={{ marginHorizontal: -20, marginVertical: -6 }}>
+        <View style={{ width: 12 }} />
         {TABS.map(([k, ic, uk, en]) => <Chip key={k} icon={ic} active={tab === k} label={lang === 'uk' ? uk : en} onPress={() => { setTab(k); setQ(''); }} />)}
-        <View style={{ width: 8 }} />
+        <View style={{ width: 12 }} />
       </ScrollView>
-      <FadeIn trigger={tab} style={{ gap: 10 }}>{body}</FadeIn>
+      <FadeIn trigger={tab} style={{ gap: 12 }}>{body}</FadeIn>
     </Screen>
   );
 }
 
-const mk = (c: Palette) => StyleSheet.create({
-  tul: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 },
+const mk = (c: Palette, dark: boolean) => StyleSheet.create({
+  tul: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 18 },
   lvl: { fontFamily: F.medium, fontSize: 12, color: c.mute },
-  tulN: { fontFamily: F.display, fontSize: 21, color: c.ink, letterSpacing: 0.3 },
-  moves: { backgroundColor: c.redSoft, borderRadius: R.pill, paddingHorizontal: 8, paddingVertical: 2 },
-  movesT: { fontFamily: F.semi, fontSize: 12, color: c.red },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: c.card, borderRadius: R.md, paddingHorizontal: 14, minHeight: 50, borderWidth: 1, borderColor: c.line },
-  input: { flex: 1, fontFamily: F.body, fontSize: 16, color: c.ink, minHeight: 48 },
-  term: { flexDirection: 'row', gap: 12, paddingVertical: 12, paddingHorizontal: 4 },
-  termK: { width: 130, fontFamily: F.semi, fontSize: 15, color: c.ink },
+  tulN: { fontFamily: F.display, fontSize: 21, color: c.ink, letterSpacing: -0.6 },
+  moves: { backgroundColor: c.cardAlt, borderRadius: R.pill, paddingHorizontal: 10, paddingVertical: 3 },
+  movesT: { fontFamily: F.semi, fontSize: 12, color: c.ink },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: c.card, borderRadius: R.pill, paddingHorizontal: 18, minHeight: 54, ...shadow(c, dark, 0.5) },
+  input: { flex: 1, fontFamily: F.body, fontSize: 16, color: c.ink, minHeight: 52 },
+  term: { gap: 2, paddingVertical: 14 },
+  termK: { fontFamily: F.bold, fontSize: 17, color: c.ink, letterSpacing: -0.3 },
   line: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line },
-  tenet: { flexDirection: 'row', gap: 14, alignItems: 'flex-start' },
-  tenetN: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.blueSoft, alignItems: 'center', justifyContent: 'center' },
-  tenetNT: { fontFamily: F.display, fontSize: 20, color: c.blue },
-  tenetH: { fontFamily: F.display, fontSize: 20, color: c.ink, letterSpacing: 0.3 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  cnt: { width: '30%', flexGrow: 1, alignItems: 'center', gap: 2, paddingVertical: 14 },
-  cntN: { fontFamily: F.display, fontSize: 30, color: c.red },
-  cntW: { fontFamily: F.semi, fontSize: 15, color: c.ink },
-  beltRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
-  beltG: { width: 56, fontFamily: F.semi, fontSize: 14, color: c.ink },
+  tenet: { flexDirection: 'row', gap: 16, alignItems: 'center' },
+  tenetN: { width: 48, height: 48, borderRadius: 24, backgroundColor: c.blue, alignItems: 'center', justifyContent: 'center' },
+  tenetNT: { fontFamily: F.display, fontSize: 20, color: '#fff' },
+  tenetH: { fontFamily: F.display, fontSize: 21, color: c.ink, letterSpacing: -0.6 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  cnt: { width: '30%', flexGrow: 1, alignItems: 'center', gap: 2, paddingVertical: 18, paddingHorizontal: 6 },
+  cntN: { fontFamily: F.display, fontSize: 36, lineHeight: 40, color: c.red, letterSpacing: -1.5 },
+  cntW: { fontFamily: F.bold, fontSize: 15, color: c.ink },
+  beltRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14 },
+  beltG: { width: 56, fontFamily: F.bold, fontSize: 15, color: c.ink },
 });
