@@ -90,7 +90,7 @@ export default function Atlas() {
   } else {
     body = (
       <>
-        <P small mute>{t({ uk: 'Вид зверху, спортсмен дивиться вгору. Відсотки показують розподіл ваги; пунктир означає, що стопа торкається підлоги лише подушечкою або піднята.', en: 'Top view, the athlete faces up. Percentages show weight distribution; a dashed foot only touches with its ball or is raised.' })}</P>
+        <P small mute>{t({ uk: 'Відбитки стоп, спортсмен дивиться вгору. Відсотки показують розподіл ваги; бліда стопа з червоною плямою означає, що на підлозі лише подушечка або стопа піднята.', en: 'Footprints, the athlete faces up. Percentages show the weight split; a faded foot with a red spot rests only on the ball or is raised.' })}</P>
         {STANCES.map((s) => {
           const e = dict[s.korean];
           if (!e) return null;
