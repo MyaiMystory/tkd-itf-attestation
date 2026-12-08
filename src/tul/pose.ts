@@ -5,6 +5,7 @@
  * This is a teaching approximation. Production animation should come from motion capture (see README).
  */
 import { Vector3 } from 'three';
+import athlete from '../components/athlete/athleteData';
 
 export type Foot = 'L' | 'R';
 export type Dir = 'A' | 'B' | 'C' | 'D';
@@ -15,7 +16,9 @@ export type MoveSpec = [Foot, Dir, 0 | 'cw' | 'back', Stance, Foot | null, Tech,
 
 export const DIR: Record<Dir, number> = { D: 0, B: 90, A: -90, C: 180 };
 const D2R = Math.PI / 180;
-export const L_THIGH = 0.46, L_SHIN = 0.46, ANK = 0.08, L_UP = 0.3, L_FORE = 0.29;
+/** Body measurements of the 3D athlete (metres), so stances and IK match the model. */
+const DIM = athlete.dims;
+export const L_THIGH = DIM.thigh, L_SHIN = DIM.shin, ANK = DIM.ankle, HIP_HALF = DIM.hipHalf;
 
 const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z);
 export const side = (f: Foot) => (f === 'R' ? 1 : -1);
@@ -58,7 +61,7 @@ export interface Key {
 }
 
 function hipPos(pel: Vector3, h: number, torso: number, s: number) {
-  return V(pel.x, h, pel.z).add(frame(torso).R.multiplyScalar(s * 0.1));
+  return V(pel.x, h, pel.z).add(frame(torso).R.multiplyScalar(s * HIP_HALF));
 }
 export function ankleOf(foot: Vector3, yawDeg: number) {
   return foot.clone().sub(frame(yawDeg).F.multiplyScalar(0.05)).setY(ANK);
@@ -115,28 +118,31 @@ export function buildKeys(seq: (MoveSpec | null)[]): Key[] {
 }
 
 // ---- arm targets in the FACING frame, origin = neck base; x right, y up, z forward
-interface ArmT { t: Vector3; p: Vector3 }
+/** t = fist target, p = elbow pole, b = direction the back of the hand faces */
+export interface ArmT { t: Vector3; p: Vector3; b: Vector3 }
 function rotY(v: Vector3, deg: number) {
   const t = deg * D2R, c = Math.cos(t), s = Math.sin(t);
   return V(v.x * c - v.z * s, v.y, v.x * s + v.z * c);
 }
-const hipFist = (sd: number, off: number) => rotY(V(sd * 0.17, -0.45, 0.04), off);
+const hipFist = (sd: number, off: number) => rotY(V(sd * 0.17, -0.47, 0.04), off);
+const UP = () => V(0, 1, 0), DOWN = () => V(0, -1, 0), FWD = () => V(0, 0, 1);
 function armTargets(k: Key, prep: boolean): Record<Foot, ArmT> {
   if (k.tech === 'ready' || !k.arm)
-    return { R: { t: V(0.12, -0.47, 0.2), p: V(1, -0.3, -0.4) }, L: { t: V(-0.12, -0.47, 0.2), p: V(-1, -0.3, -0.4) } };
+    return { R: { t: V(0.11, -0.5, 0.2), p: V(1, -0.3, -0.4), b: FWD() }, L: { t: V(-0.11, -0.5, 0.2), p: V(-1, -0.3, -0.4), b: FWD() } };
   const s = side(k.arm), off = k.torso - k.th;
   const A = k.arm, P: Foot = A === 'L' ? 'R' : 'L';
   const a = {} as Record<Foot, ArmT>;
-  const hipP = { t: hipFist(-s, off), p: V(-s * 0.3, -0.2, -1) };
+  // reaction hand pulled back to the hip, palm up
+  const hipP = { t: hipFist(-s, off), p: V(-s * 0.3, -0.2, -1), b: DOWN() };
   if (k.tech === 'punch') {
-    if (prep) { a[A] = { t: hipFist(s, off), p: V(s * 0.3, -0.2, -1) }; a[P] = { t: V(-s * 0.04, -0.06, 0.52), p: V(-s * 0.6, -1, 0) }; }
-    else { a[A] = { t: V(0, -0.03, 0.62), p: V(s * 0.6, -1, 0) }; a[P] = hipP; }
+    if (prep) { a[A] = { t: hipFist(s, off), p: V(s * 0.3, -0.2, -1), b: DOWN() }; a[P] = { t: V(-s * 0.04, -0.08, 0.5), p: V(-s * 0.6, -1, 0), b: UP() }; }
+    else { a[A] = { t: V(0, -0.06, 0.58), p: V(s * 0.6, -1, 0), b: UP() }; a[P] = hipP; }
   } else if (k.tech === 'low') {
-    if (prep) { a[A] = { t: rotY(V(-s * 0.14, -0.02, 0.12), off), p: V(s * 0.3, -1, 0) }; a[P] = { t: V(-s * 0.02, -0.48, 0.36), p: V(-s * 0.6, -1, 0) }; }
-    else { a[A] = { t: V(s * 0.2, -0.6, 0.4), p: V(s, -0.1, -0.2) }; a[P] = hipP; }
+    if (prep) { a[A] = { t: rotY(V(-s * 0.14, -0.04, 0.12), off), p: V(s * 0.3, -1, 0), b: FWD() }; a[P] = { t: V(-s * 0.02, -0.5, 0.34), p: V(-s * 0.6, -1, 0), b: UP() }; }
+    else { a[A] = { t: V(s * 0.2, -0.6, 0.36), p: V(s, -0.1, -0.2), b: V(s, 0.2, 0.4) }; a[P] = hipP; }
   } else {
-    if (prep) { a[A] = { t: rotY(V(-s * 0.14, -0.4, 0.16), off), p: V(s * 0.6, -0.5, -0.3) }; a[P] = { t: V(-s * 0.06, -0.08, 0.5), p: V(-s * 0.6, -1, 0) }; }
-    else { a[A] = { t: V(s * 0.2, -0.04, 0.38), p: V(s * 0.4, -1, 0.1) }; a[P] = hipP; }
+    if (prep) { a[A] = { t: rotY(V(-s * 0.14, -0.42, 0.16), off), p: V(s * 0.6, -0.5, -0.3), b: UP() }; a[P] = { t: V(-s * 0.06, -0.1, 0.48), p: V(-s * 0.6, -1, 0), b: UP() }; }
+    else { a[A] = { t: V(s * 0.2, -0.06, 0.36), p: V(s * 0.4, -1, 0.1), b: V(s * 0.3, 0, 1) }; a[P] = hipP; }
   }
   return a;
 }
@@ -199,8 +205,8 @@ export function poseAt(keys: Key[], p: number): Pose {
   const arms = {} as Record<Foot, ArmT>;
   for (const sd of ['L', 'R'] as Foot[]) {
     const from = A0[sd], mid = Ap[sd], to = A1[sd];
-    if (u < 0.55) { const t = ease(u / 0.55); arms[sd] = { t: from.t.clone().lerp(mid.t, t), p: from.p.clone().lerp(mid.p, t) }; }
-    else { const t = ease((u - 0.55) / 0.45); arms[sd] = { t: mid.t.clone().lerp(to.t, t), p: mid.p.clone().lerp(to.p, t) }; }
+    if (u < 0.55) { const t = ease(u / 0.55); arms[sd] = { t: from.t.clone().lerp(mid.t, t), p: from.p.clone().lerp(mid.p, t), b: from.b.clone().lerp(mid.b, t) }; }
+    else { const t = ease((u - 0.55) / 0.45); arms[sd] = { t: mid.t.clone().lerp(to.t, t), p: mid.p.clone().lerp(to.p, t), b: mid.b.clone().lerp(to.b, t) }; }
   }
   return {
     feet, yaw, lift,
@@ -211,30 +217,4 @@ export function poseAt(keys: Key[], p: number): Pose {
     arms,
     key: keys[raw >= 0.5 ? i + 1 : i],
   };
-}
-
-export interface Joints {
-  hip: Vector3; neck: Vector3; head: Vector3;
-  leg: Record<Foot, { hip: Vector3; knee: Vector3; ankle: Vector3 }>;
-  arm: Record<Foot, { shoulder: Vector3; elbow: Vector3; fist: Vector3 }>;
-}
-/** World-space joint positions for a pose. */
-export function solveJoints(P: Pose): Joints {
-  const hip = V(P.pel.x, P.h, P.pel.z), neck = hip.clone().add(V(0, 0.5, 0));
-  const TR = frame(P.torso).R, { F: FF, R: FR } = frame(P.th);
-  const leg = {} as Joints['leg'], arm = {} as Joints['arm'];
-  for (const f of ['L', 'R'] as Foot[]) {
-    const s = side(f);
-    const h = hip.clone().add(TR.clone().multiplyScalar(s * 0.1));
-    const an = ankleOf(P.feet[f], P.yaw[f]).add(V(0, P.lift[f], 0));
-    const r = ik(h, an, L_THIGH, L_SHIN, frame(P.yaw[f]).F.add(V(0, 0.15, 0)));
-    leg[f] = { hip: h, knee: r.M, ankle: r.E };
-    const sh = neck.clone().add(TR.clone().multiplyScalar(s * 0.2)).add(V(0, -0.03, 0));
-    const a = P.arms[f];
-    const T = neck.clone().add(FR.clone().multiplyScalar(a.t.x)).add(V(0, a.t.y, 0)).add(FF.clone().multiplyScalar(a.t.z));
-    const pole = FR.clone().multiplyScalar(a.p.x).add(V(0, a.p.y, 0)).add(FF.clone().multiplyScalar(a.p.z));
-    const ra = ik(sh, T, L_UP, L_FORE, pole);
-    arm[f] = { shoulder: sh, elbow: ra.M, fist: ra.E };
-  }
-  return { hip, neck, head: neck.clone().add(V(0, 0.19, 0)), leg, arm };
 }
