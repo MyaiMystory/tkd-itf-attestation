@@ -2,42 +2,36 @@ import { getLocales } from 'expo-localization';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Lang, L10n } from '../content/types';
 import { load, save } from './storage';
+import type { ThemeMode } from './theme';
 
-interface Settings {
-  lang: Lang;
+interface Stored { lang: Lang; gup: number; voice: boolean; theme: ThemeMode }
+interface Settings extends Stored {
   setLang: (l: Lang) => void;
   /** Target gup of the next attestation (0 = 1st dan). */
-  gup: number;
   setGup: (g: number) => void;
-  voice: boolean;
   setVoice: (v: boolean) => void;
+  setTheme: (m: ThemeMode) => void;
   t: (s: L10n) => string;
 }
 const Ctx = createContext<Settings | null>(null);
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const deviceLang: Lang = getLocales()[0]?.languageCode === 'en' ? 'en' : 'uk';
-  const [lang, setLangS] = useState<Lang>(deviceLang);
-  const [gup, setGupS] = useState(9);
-  const [voice, setVoiceS] = useState(false);
+  const [st, setSt] = useState<Stored>({ lang: deviceLang, gup: 9, voice: false, theme: 'system' });
   useEffect(() => {
-    load('settings', { lang: deviceLang, gup: 9, voice: false }).then((s) => {
-      setLangS(s.lang);
-      setGupS(s.gup);
-      setVoiceS(s.voice);
-    });
-  }, [deviceLang]);
+    load<Partial<Stored>>('settings', {}).then((s) => setSt((cur) => ({ ...cur, ...s })));
+  }, []);
   const value = useMemo<Settings>(() => {
-    const persist = (p: Partial<{ lang: Lang; gup: number; voice: boolean }>) =>
-      save('settings', { lang, gup, voice, ...p });
+    const set = (p: Partial<Stored>) => setSt((cur) => { const n = { ...cur, ...p }; save('settings', n); return n; });
     return {
-      lang, gup, voice,
-      setLang: (l) => { setLangS(l); persist({ lang: l }); },
-      setGup: (g) => { setGupS(g); persist({ gup: g }); },
-      setVoice: (v) => { setVoiceS(v); persist({ voice: v }); },
-      t: (s) => s[lang],
+      ...st,
+      setLang: (lang) => set({ lang }),
+      setGup: (gup) => set({ gup }),
+      setVoice: (voice) => set({ voice }),
+      setTheme: (theme) => set({ theme }),
+      t: (s) => s[st.lang],
     };
-  }, [lang, gup, voice]);
+  }, [st]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
