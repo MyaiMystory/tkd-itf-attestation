@@ -10,35 +10,63 @@ import { useTheme } from '../lib/theme';
 export const BODY_ZONES = ['Mori', 'Ko', 'Tok', 'Mok', 'Pal', 'Palkup', 'Palmok', 'Son', 'Myong chi', 'Habokbu', 'Dari', 'Murup', 'Bal'] as const;
 
 
-/** Front view of the athlete, the user's reference photo used as is; zones are overlaid on it. */
-const BODY_IMG = require('../../assets/atlas/body.jpg');
+/** Front view of the athlete in dobok, FLUX 1.1 pro illustration in the same style as the hand/foot art. */
+const BODY_IMG = require('../../assets/atlas/body.png');
 
-// Coordinates are in the photo crop's pixels (300 × 627); left/right pairs are listed explicitly.
+// Coordinates are in the illustration's pixels (275 × 640); left/right pairs are listed explicitly.
 export function BodyArt({ zone, size = 260 }: { zone?: string | null; size?: number }) {
   const { c } = useTheme();
-  const hot = c.red, w = size * (300 / 627);
+  const hot = c.red, w = size * (275 / 640);
   const is = (z: string) => zone === z;
   const line = (k: string, pts: number[][], sw: number) => (
     <Path key={k} d={pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x},${y}`).join(' ')} stroke={hot} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" fill="none" />
   );
   return (
-    <View style={{ width: w, height: size, borderRadius: 18, overflow: 'hidden' }}>
-      <Image source={BODY_IMG} style={{ width: w, height: size }} resizeMode="cover" />
-      <Svg width={w} height={size} viewBox="0 0 300 627" style={{ position: 'absolute', left: 0, top: 0 }} opacity={0.5}>
-        {is('Mori') ? <Ellipse cx={146} cy={42} rx={30} ry={40} fill={hot} /> : null}
-        {is('Ko') ? <Circle cx={146} cy={55} r={6} fill={hot} /> : null}
-        {is('Tok') ? <Ellipse cx={146} cy={82} rx={13} ry={6} fill={hot} /> : null}
-        {is('Mok') ? <Ellipse cx={146} cy={97} rx={16} ry={8} fill={hot} /> : null}
-        {is('Myong chi') ? <Circle cx={146} cy={178} r={14} fill={hot} /> : null}
-        {is('Habokbu') ? <Ellipse cx={146} cy={286} rx={34} ry={14} fill={hot} /> : null}
-        {is('Pal') ? <>{line('a', [[72, 125], [55, 215], [45, 300]], 30)}{line('b', [[222, 125], [240, 215], [250, 300]], 30)}</> : null}
-        {is('Palkup') ? <><Circle cx={55} cy={215} r={16} fill={hot} /><Circle cx={240} cy={215} r={16} fill={hot} /></> : null}
-        {is('Palmok') ? <>{line('a', [[52, 238], [45, 282]], 24)}{line('b', [[243, 238], [250, 282]], 24)}</> : null}
-        {is('Son') ? <><Circle cx={45} cy={306} r={18} fill={hot} /><Circle cx={250} cy={306} r={18} fill={hot} /></> : null}
-        {is('Dari') ? <>{line('a', [[110, 335], [100, 450], [70, 585]], 46)}{line('b', [[195, 335], [220, 450], [245, 585]], 46)}</> : null}
-        {is('Murup') ? <><Circle cx={101} cy={440} r={19} fill={hot} /><Circle cx={220} cy={440} r={19} fill={hot} /></> : null}
-        {is('Bal') ? <><Ellipse cx={62} cy={605} rx={26} ry={12} fill={hot} /><Ellipse cx={255} cy={605} rx={26} ry={12} fill={hot} /></> : null}
+    <View style={{ width: w, height: size, borderRadius: 18, overflow: 'hidden', backgroundColor: '#fff' }}>
+      <Image source={BODY_IMG} style={{ width: w, height: size }} resizeMode="contain" />
+      <Svg width={w} height={size} viewBox="0 0 275 640" style={{ position: 'absolute', left: 0, top: 0 }} opacity={0.5}>
+        {is('Mori') ? <Ellipse cx={122} cy={47} rx={32} ry={44} fill={hot} /> : null}
+        {is('Ko') ? <Circle cx={122} cy={63} r={6} fill={hot} /> : null}
+        {is('Tok') ? <Ellipse cx={122} cy={86} rx={12} ry={6} fill={hot} /> : null}
+        {is('Mok') ? <Ellipse cx={122} cy={100} rx={16} ry={7} fill={hot} /> : null}
+        {is('Myong chi') ? <Circle cx={124} cy={212} r={13} fill={hot} /> : null}
+        {is('Habokbu') ? <Ellipse cx={126} cy={305} rx={34} ry={14} fill={hot} /> : null}
+        {is('Pal') ? <>{line('a', [[48, 150], [38, 225], [40, 298]], 28)}{line('b', [[200, 150], [212, 225], [208, 298]], 28)}</> : null}
+        {is('Palkup') ? <><Circle cx={38} cy={228} r={15} fill={hot} /><Circle cx={212} cy={228} r={15} fill={hot} /></> : null}
+        {is('Palmok') ? <>{line('a', [[42, 302], [50, 318]], 20)}{line('b', [[205, 302], [198, 318]], 20)}</> : null}
+        {is('Son') ? <><Circle cx={56} cy={336} r={18} fill={hot} /><Circle cx={193} cy={340} r={18} fill={hot} /></> : null}
+        {is('Dari') ? <>{line('a', [[88, 365], [76, 470], [62, 590]], 44)}{line('b', [[160, 365], [174, 470], [190, 590]], 44)}</> : null}
+        {is('Murup') ? <><Circle cx={77} cy={462} r={18} fill={hot} /><Circle cx={173} cy={462} r={18} fill={hot} /></> : null}
+        {is('Bal') ? <><Ellipse cx={57} cy={622} rx={26} ry={11} fill={hot} /><Ellipse cx={198} cy={622} rx={26} ry={11} fill={hot} /></> : null}
       </Svg>
+    </View>
+  );
+}
+
+/** Full-height athlete in each stance (FLUX 1.1 pro). Stances without a correct render fall back to the footprint diagram only. */
+const STANCE_IMG: Record<string, [number, number, number]> = {
+  'Charyot sogi': [require('../../assets/atlas/stances/charyot.png'), 295, 640],
+  'Moa sogi': [require('../../assets/atlas/stances/moa.png'), 264, 640],
+  'Narani sogi': [require('../../assets/atlas/stances/narani.png'), 277, 640],
+  'Annun sogi': [require('../../assets/atlas/stances/annun.png'), 414, 640],
+  'Gunnun sogi': [require('../../assets/atlas/stances/gunnun.png'), 422, 640],
+  'Niunja sogi': [require('../../assets/atlas/stances/niunja.png'), 402, 640],
+  'Gojung sogi': [require('../../assets/atlas/stances/gojung.png'), 396, 640],
+  'Soojik sogi': [require('../../assets/atlas/stances/soojik.png'), 382, 640],
+  'Nachuo sogi': [require('../../assets/atlas/stances/nachuo.png'), 392, 640],
+  'Guburyo sogi': [require('../../assets/atlas/stances/guburyo.png'), 343, 640],
+};
+export const hasStanceImage = (korean: string) => korean in STANCE_IMG;
+
+/** The athlete standing in the stance, on a white plate so the illustration reads the same in light and dark themes. */
+export function StanceFigure({ korean, height = 240 }: { korean: string; height?: number }) {
+  const e = STANCE_IMG[korean];
+  if (!e) return null;
+  const [src, iw, ih] = e;
+  const w = Math.round(height * iw / ih);
+  return (
+    <View style={{ width: w + 16, height: height + 16, padding: 8, borderRadius: 16, backgroundColor: '#fff' }}>
+      <Image source={src} style={{ width: w, height }} resizeMode="contain" accessibilityIgnoresInvertColors />
     </View>
   );
 }

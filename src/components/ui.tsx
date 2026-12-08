@@ -9,6 +9,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
 import { GUPS } from '../content/reference';
+import { setKoreanVoice, speakKorean, type KoVoice } from '../lib/advisor';
 import { tap } from '../lib/feedback';
 import { loadProgress } from '../lib/progress';
 import { useSettings } from '../lib/settings';
@@ -137,9 +138,18 @@ export function Button({ label, onPress, kind = 'primary', disabled, icon, style
   );
 }
 
-export function Belt({ gup, w = 34, h = 12 }: { gup: number; w?: number; h?: number }) {
+/** Belt swatch. `dan` (1–9) draws a black belt with that many gold bars near the end. */
+export function Belt({ gup, dan, w = 34, h = 12 }: { gup: number; dan?: number; w?: number; h?: number }) {
   const st = useStyles(mk);
   const g = GUPS.find((x) => x.gup === gup) ?? GUPS[0];
+  if (dan) {
+    const bw = Math.max(2, h / 5);
+    return (
+      <View style={[st.belt, { width: w, height: h, backgroundColor: '#141414', borderWidth: StyleSheet.hairlineWidth, borderColor: '#8a8a8a', flexDirection: 'row', justifyContent: 'flex-end', gap: Math.max(1.5, bw * 0.7), paddingRight: h * 0.5 }]}>
+        {Array.from({ length: dan }, (_, i) => <View key={i} style={{ width: bw, height: '100%', backgroundColor: '#d4a72c' }} />)}
+      </View>
+    );
+  }
   return (
     <View style={[st.belt, { width: w, height: h, backgroundColor: g.color }]}>
       {g.stripe ? <View style={[st.stripe, { backgroundColor: g.stripe, width: Math.max(3, h / 3) }]} /> : null}
@@ -301,12 +311,12 @@ export function Sheet({ open, onClose, children, title }: { open: boolean; onClo
 /** Language, theme and the belt you are preparing for. */
 export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const st = useStyles(mk);
-  const { lang, setLang, gup, setGup, theme, setTheme, t } = useSettings();
+  const { lang, setLang, gup, setGup, theme, setTheme, koVoice, setKoVoice, t } = useSettings();
   return (
     <Sheet open={open} onClose={onClose} title={t({ uk: 'Налаштування', en: 'Settings' })}>
       <Eyebrow style={{ marginTop: 6 }}>{t({ uk: 'Готуюсь до атестації на', en: 'Preparing for' })}</Eyebrow>
       <View style={st.beltGrid}>
-        {GUPS.map((g) => (
+        {GUPS.filter((g) => g.gup < 10).map((g) => (
           <Press key={g.gup} accessibilityLabel={t(g.name)} accessibilityState={{ selected: gup === g.gup }} onPress={() => setGup(g.gup)} style={[st.beltCell, gup === g.gup && st.beltCellOn]}>
             <Belt gup={g.gup} w={44} h={13} />
             <Text style={st.beltCellT}>{gupLabel(g.gup, t)}</Text>
@@ -315,6 +325,8 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
       </View>
       <Eyebrow style={{ marginTop: 18 }}>{t({ uk: 'Мова', en: 'Language' })}</Eyebrow>
       <Segmented value={lang} onChange={setLang} options={[['uk', 'Українська'], ['en', 'English']]} />
+      <Eyebrow style={{ marginTop: 18 }}>{t({ uk: 'Голос корейської озвучки', en: 'Korean voice' })}</Eyebrow>
+      <Segmented<KoVoice> value={koVoice} onChange={(v) => { setKoVoice(v); setKoreanVoice(v); speakKorean('차렷'); }} options={[['f', t({ uk: 'Жіночий', en: 'Female' })], ['m', t({ uk: 'Чоловічий', en: 'Male' })], ['system', t({ uk: 'Системний', en: 'System' })]]} />
       <Eyebrow style={{ marginTop: 18 }}>{t({ uk: 'Тема', en: 'Theme' })}</Eyebrow>
       <Segmented<ThemeMode> value={theme} onChange={setTheme} options={[['system', t({ uk: 'Авто', en: 'Auto' })], ['light', t({ uk: 'Світла', en: 'Light' })], ['dark', t({ uk: 'Темна', en: 'Dark' })]]} />
     </Sheet>

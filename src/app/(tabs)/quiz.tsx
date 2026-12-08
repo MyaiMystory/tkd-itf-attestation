@@ -38,11 +38,20 @@ export default function Quiz() {
     if (items.length) setRun({ kind, cat, items, n: 0, answers: items.map(() => null), combo: 0, maxCombo: 0, xp: 0, xpBefore: from?.xp ?? 0, endsAt: kind === 'exam' ? Date.now() + EXAM_SECONDS * 1000 : undefined, duel: duel?.id });
   };
   // Deep link from other tabs: /quiz?start=smart, /quiz?start=cat&cat=body, /quiz?start=duel&duel=<id> …
-  const params = useLocalSearchParams<{ start?: QuizKind; cat?: string; n?: string; duel?: string }>();
+  const params = useLocalSearchParams<{ start?: QuizKind; cat?: string; n?: string; from?: string; duel?: string }>();
   const handled = useRef<string | null>(null);
+  /** Screen that opened this quiz (e.g. the Atlas); leaving the quiz goes back there instead of the quiz menu. */
+  const returnTo = useRef<string | null>(null);
+  const leave = () => {
+    const to = returnTo.current;
+    returnTo.current = null;
+    setRun(null);
+    if (to) router.navigate(to as never);
+  };
   useEffect(() => {
     if (!params.start || !params.n || handled.current === params.n) return;
     handled.current = params.n;
+    returnTo.current = params.start === 'duel' ? '/league' : params.from ? `/${params.from}` : null;
     loadProgress().then(async (fresh) => {
       setP(fresh);
       if (params.start === 'duel') {
@@ -55,8 +64,8 @@ export default function Quiz() {
   }, [params.start, params.cat, params.n, params.duel]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!run) return <Menu p={p} start={start} />;
-  if (playing) return <Play run={run} setRun={setRun} />;
-  return <Result run={run} again={() => start(run.kind, run.cat)} exit={() => { setRun(null); if (run.duel) router.navigate('/league'); }} />;
+  if (playing) return <Play run={run} setRun={setRun} exit={leave} />;
+  return <Result run={run} again={() => start(run.kind, run.cat)} exit={leave} toAtlas={returnTo.current === '/atlas'} />;
 }
 
 /* ───────────── menu ───────────── */
@@ -164,7 +173,7 @@ function Tile({ icon, bg, fg, title, sub, onPress, disabled }: { icon: IconName;
 
 /* ───────────── playing ───────────── */
 
-function Play({ run, setRun }: { run: Run; setRun: (r: Run | null) => void }) {
+function Play({ run, setRun, exit }: { run: Run; setRun: (r: Run | null) => void; exit: () => void }) {
   const { t, gup } = useSettings();
   const { c } = useTheme();
   const st = useStyles(mk);
@@ -231,7 +240,7 @@ function Play({ run, setRun }: { run: Run; setRun: (r: Run | null) => void }) {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top }}>
       <View style={st.runTop}>
-        <Press onPress={() => setRun(null)} style={st.x} accessibilityLabel={t({ uk: 'Вийти з тесту', en: 'Exit quiz' })}>
+        <Press onPress={exit} style={st.x} accessibilityLabel={t({ uk: 'Вийти з тесту', en: 'Exit quiz' })}>
           <Icon name="close" size={26} color={c.mute} />
         </Press>
         <View style={{ flex: 1 }}><ProgressBar value={(run.n + (a !== null ? 1 : 0)) / run.items.length} height={14} color={c.ok} track={c.bg2} /></View>
@@ -288,7 +297,7 @@ function Play({ run, setRun }: { run: Run; setRun: (r: Run | null) => void }) {
 
 /* ───────────── result ───────────── */
 
-function Result({ run, again, exit }: { run: Run; again: () => void; exit: () => void }) {
+function Result({ run, again, exit, toAtlas }: { run: Run; again: () => void; exit: () => void; toAtlas?: boolean }) {
   const { t } = useSettings();
   const { c } = useTheme();
   const st = useStyles(mk);
@@ -335,7 +344,7 @@ function Result({ run, again, exit }: { run: Run; again: () => void; exit: () =>
           {!run.duel ? <Button style={{ flex: 1 }} icon="refresh" label={t({ uk: 'Ще раз', en: 'Again' })} onPress={again} /> : null}
           <Button style={{ flex: 1 }} kind={run.duel ? 'primary' : 'secondary'} icon="share-social" label={t({ uk: 'Поділитись', en: 'Share' })} onPress={() => setSharing(true)} />
         </View>
-        <Button kind="secondary" label={run.duel ? t({ uk: 'До ліги', en: 'To the league' }) : t({ uk: 'До всіх тестів', en: 'All quizzes' })} onPress={exit} />
+        <Button kind="secondary" label={run.duel ? t({ uk: 'До ліги', en: 'To the league' }) : toAtlas ? t({ uk: 'Назад до Атласу', en: 'Back to Atlas' }) : t({ uk: 'До всіх тестів', en: 'All quizzes' })} onPress={exit} />
         <ShareSheet open={sharing} onClose={() => setSharing(false)}
           message={t({ uk: `${mode}: ${pct}% (${score} з ${run.items.length}) у «ТКД ITF Атестація». Спробуй перевершити!`, en: `${mode}: ${pct}% (${score} of ${run.items.length}) in TKD ITF Grading. Can you beat it?` })}
           data={{
