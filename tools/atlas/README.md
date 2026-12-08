@@ -1,6 +1,10 @@
 # Atlas illustrations
 
-`body.jpg` is the reference athlete photo, used as is.
+`body.png` (front view) and `stances/*.png` (full-height athlete in each stance) are FLUX 1.1 pro illustrations in the same
+style as the hand/foot art, made from a text description of the owner's reference athlete and dobok (`tkd-atlas/gen_v2.py` on the Mac,
+2–4 seeds per item, the closest match to the Encyclopedia picked). X-stance (Kyocha) and rear foot stance (Dwitbal) did not render
+correctly after two rounds, so those two show only the footprint diagram. The white-background cutout can leave holes in white
+cloth, so the figures are always shown on a white plate (`StanceFigure`, `BodyArt`).
 
 ## Hand and foot illustrations (current)
 

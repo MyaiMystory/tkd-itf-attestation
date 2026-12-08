@@ -135,6 +135,16 @@ export const HANGUL: Record<string, string> = {
   'Jayu matsogi': '자유 맞서기', Hosinsool: '호신술',
   hana: '하나', dul: '둘', set: '셋', net: '넷', dasot: '다섯', yosot: '여섯', ilgop: '일곱', yodul: '여덟', ahop: '아홉', yol: '열',
   'Ye Ui': '예의', 'Yom Chi': '염치', 'In Nae': '인내', 'Guk Gi': '극기', 'Baekjul Boolgool': '백절불굴',
+  // Terms and pattern names that are otherwise read from Latin letters; hangul makes the Korean voice pronounce them properly.
+  Doyang: '도장', Moa: '모아', 'Narani junbi sogi': '나란히 준비 서기', 'Sambo matsogi': '삼보 맞서기', 'Ibo matsogi': '이보 맞서기', 'Ilbo matsogi': '일보 맞서기',
+  'Matsogi junbi': '맞서기 준비', Swiyo: '쉬어', Haessan: '해산', 'Dwiro torah': '뒤로 돌아',
+  'Gojung sogi': '고정 서기', 'Guburyo sogi': '굽혀 서기', 'Kyocha sogi': '교차 서기', 'Dwitbal sogi': '뒷발 서기', 'Nachuo sogi': '낮추어 서기', 'Soojik sogi': '수직 서기',
+  'Bandae dollyo chagi': '반대 돌려차기', 'Golcho chagi': '걸쳐 차기', 'Twimyo chagi': '뛰며 차기', 'Chookyo makgi': '추켜 막기', 'Daebi makgi': '대비 막기', 'Hechyo makgi': '헤쳐 막기', 'Dollimyo makgi': '돌리며 막기',
+  Tulgi: '틀기', Taerigi: '때리기', Gyokpa: '격파', Dallyon: '단련', 'Songarak badak': '손가락 바닥', Jiap: '지압', 'Dwit kumchi': '뒤꿈치', 'Yop bal dung': '옆 발등', 'Balkal dung': '발칼등', 'Umji batang': '엄지 바탕',
+  Boosabum: '부사범', Sabum: '사범', Sahyun: '사현', Sasung: '사성',
+  'Saju Jirugi': '사주 지르기', 'Saju Makgi': '사주 막기', 'Chon-Ji': '천지', 'Dan-Gun': '단군', 'Do-San': '도산', 'Won-Hyo': '원효', 'Yul-Gok': '율곡', 'Joong-Gun': '중근', 'Toi-Gye': '퇴계', 'Hwa-Rang': '화랑', 'Choong-Moo': '충무',
+  'Kwang-Gae': '광개', 'Po-Eun': '포은', 'Gae-Baek': '계백', 'Eui-Am': '의암', 'Choong-Jang': '충장', Juche: '주체', 'Sam-Il': '삼일', 'Yoo-Sin': '유신', 'Choi-Yong': '최영',
+  'Yon-Gae': '연개', 'Ul-Ji': '을지', 'Moon-Moo': '문무', 'So-San': '서산', 'Se-Jong': '세종', 'Tong-Il': '통일',
 };
 
 /** Top-view footprint diagram of a stance. Units: 1 = one shoulder width. y grows forward. */

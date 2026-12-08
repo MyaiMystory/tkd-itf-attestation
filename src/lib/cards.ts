@@ -19,7 +19,7 @@ export const CARDS: Flash[] = [
   ...COUNTING.map((c, i): Flash => { const [uk, en] = c.split(' · '); return { id: 'c.n' + (i + 1), deck: 'count', front: { uk, en }, back: { uk: `${i + 1} — ${NUM[i].uk}`, en: `${i + 1} — ${NUM[i].en}` }, hangul: HANGUL[en], minGup: 10 }; }),
   ...TENETS.map((t): Flash => ({ id: 'c.' + t.korean.en, deck: 'terms', front: t.korean, back: t.meaning, hangul: HANGUL[t.korean.en], minGup: 9 })),
   ...TULS.filter((t) => t.moves).map((t): Flash => ({
-    id: 'c.tul.' + t.name, deck: 'tuls', front: { uk: t.name, en: t.name },
+    id: 'c.tul.' + t.name, deck: 'tuls', front: { uk: t.name, en: t.name }, hangul: HANGUL[t.name],
     back: { uk: `${t.moves} рухів · ${t.level > 0 ? t.level + ' куп' : -t.level + ' дан'}${t.meaning ? '\n' + t.meaning.uk : ''}`, en: `${t.moves} movements · ${t.level > 0 ? t.level + ' gup' : 'dan ' + -t.level}${t.meaning ? '\n' + t.meaning.en : ''}` },
     minGup: Math.max(0, t.level),
   })),

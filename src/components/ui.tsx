@@ -9,6 +9,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
 import { GUPS } from '../content/reference';
+import { setKoreanVoice, speakKorean, type KoVoice } from '../lib/advisor';
 import { tap } from '../lib/feedback';
 import { loadProgress } from '../lib/progress';
 import { useSettings } from '../lib/settings';
@@ -310,7 +311,7 @@ export function Sheet({ open, onClose, children, title }: { open: boolean; onClo
 /** Language, theme and the belt you are preparing for. */
 export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const st = useStyles(mk);
-  const { lang, setLang, gup, setGup, theme, setTheme, t } = useSettings();
+  const { lang, setLang, gup, setGup, theme, setTheme, koVoice, setKoVoice, t } = useSettings();
   return (
     <Sheet open={open} onClose={onClose} title={t({ uk: 'Налаштування', en: 'Settings' })}>
       <Eyebrow style={{ marginTop: 6 }}>{t({ uk: 'Готуюсь до атестації на', en: 'Preparing for' })}</Eyebrow>
@@ -324,6 +325,8 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
       </View>
       <Eyebrow style={{ marginTop: 18 }}>{t({ uk: 'Мова', en: 'Language' })}</Eyebrow>
       <Segmented value={lang} onChange={setLang} options={[['uk', 'Українська'], ['en', 'English']]} />
+      <Eyebrow style={{ marginTop: 18 }}>{t({ uk: 'Голос корейської озвучки', en: 'Korean voice' })}</Eyebrow>
+      <Segmented<KoVoice> value={koVoice} onChange={(v) => { setKoVoice(v); setKoreanVoice(v); speakKorean('차렷'); }} options={[['f', t({ uk: 'Жіночий', en: 'Female' })], ['m', t({ uk: 'Чоловічий', en: 'Male' })], ['system', t({ uk: 'Системний', en: 'System' })]]} />
       <Eyebrow style={{ marginTop: 18 }}>{t({ uk: 'Тема', en: 'Theme' })}</Eyebrow>
       <Segmented<ThemeMode> value={theme} onChange={setTheme} options={[['system', t({ uk: 'Авто', en: 'Auto' })], ['light', t({ uk: 'Світла', en: 'Light' })], ['dark', t({ uk: 'Темна', en: 'Dark' })]]} />
     </Sheet>
