@@ -1,6 +1,7 @@
 // The full question bank: hand-written base questions + questions generated from the reference tables + extra theory.
 // Generated questions stay in sync with the tables, so fixing a table fixes its questions.
 import { ANATOMY_TERMS, BODY_TERMS, COMMAND_TERMS, DAN_TUL_MEANING, DIR_TERMS, RANK_TERMS, STANCE_TERMS, TECH_TERMS, type XTerm } from './extra';
+import { KHARKIV } from './kharkiv';
 import { QUESTIONS as BASE } from './questions';
 import { COUNTING, GUPS, TENETS, TULS } from './reference';
 import type { L10n, Question } from './types';
@@ -184,7 +185,7 @@ const HAND: Question[] = [
 const NEW: Question[] = [
   ...termQs(COMMAND_TERMS, false), ...termQs(ANATOMY_TERMS, true), ...termQs(BODY_TERMS, true), ...termQs(STANCE_TERMS, true),
   ...termQs(TECH_TERMS, true), ...termQs(DIR_TERMS, true), ...termQs(RANK_TERMS, false),
-  ...tulQs(), ...basicsQs(), ...HAND,
+  ...tulQs(), ...basicsQs(), ...HAND, ...KHARKIV,
 ];
 
 export const QUESTIONS: Question[] = [...BASE, ...NEW];
