@@ -13,7 +13,7 @@ const SKIN = '#E7B894', SKIN_EDGE = '#C8936C';
 
 /** Front view of the athlete, the user's reference photo used as is; zones are overlaid on it. */
 const BODY_IMG = require('../../assets/atlas/body.jpg');
-const PH = { fist: require('../../assets/atlas/fist.jpg'), foot: require('../../assets/atlas/foot.jpg') };
+const PH = { fist: require('../../assets/atlas/fist.jpg'), foot: require('../../assets/atlas/foot.jpg'), palm: require('../../assets/atlas/palm.jpg') };
 
 // Coordinates are in the photo crop's pixels (300 × 627); left/right pairs are listed explicitly.
 export function BodyArt({ zone, size = 260 }: { zone?: string | null; size?: number }) {
@@ -46,7 +46,7 @@ export function BodyArt({ zone, size = 260 }: { zone?: string | null; size?: num
 }
 
 /** Tools shown on close-ups of the same photo: [image, width, height, overlay shapes in image pixels]. */
-type Shape = ['e', number, number, number, number] | ['c', number, number, number];
+type Shape = ['e', number, number, number, number] | ['c', number, number, number] | ['l', number[][], number];
 const PHOTO_TOOL: Record<string, [keyof typeof PH, number, number, Shape[]]> = {
   'Ap joomuk': ['fist', 300, 300, [['e', 145, 240, 48, 14]]],
   'Dung joomuk': ['fist', 300, 300, [['e', 224, 178, 12, 32]]],
@@ -54,6 +54,13 @@ const PHOTO_TOOL: Record<string, [keyof typeof PH, number, number, Shape[]]> = {
   'Bal dung': ['foot', 300, 190, [['e', 160, 84, 52, 15]]],
   'Yop bal dung': ['foot', 300, 190, [['e', 66, 110, 10, 18]]],
   Balkut: ['foot', 300, 190, [['e', 112, 127, 46, 13]]],
+  // open hand: photoreal render of the app's 3D hand model (palm side, thumb on the right)
+  Sonkal: ['palm', 500, 620, [['l', [[116, 300], [130, 400], [165, 480]], 22]]],
+  'Sonkal dung': ['palm', 500, 620, [['l', [[322, 228], [338, 315]], 20]]],
+  'Sun sonkut': ['palm', 500, 620, [['c', 322, 55, 18], ['c', 208, 22, 18], ['c', 130, 64, 18]]],
+  'Songarak badak': ['palm', 500, 620, [['e', 318, 112, 15, 30], ['e', 212, 82, 15, 32], ['e', 138, 118, 14, 28], ['e', 88, 196, 13, 24]]],
+  Jiap: ['palm', 500, 620, [['e', 318, 100, 17, 34]]],
+  'Umji batang': ['palm', 500, 620, [['c', 326, 396, 26]]],
 };
 function PhotoTool({ zone, size }: { zone: string; size: number }) {
   const { c } = useTheme();
@@ -65,7 +72,9 @@ function PhotoTool({ zone, size }: { zone: string; size: number }) {
       <Svg width={w} height={h} viewBox={`0 0 ${iw} ${ih}`} style={{ position: 'absolute', left: 0, top: 0 }}>
         {shapes.map((sh, i) => sh[0] === 'e'
           ? <Ellipse key={i} cx={sh[1]} cy={sh[2]} rx={sh[3]} ry={sh[4]} fill={c.red} opacity={0.45} stroke={c.red} strokeWidth={3} />
-          : <Circle key={i} cx={sh[1]} cy={sh[2]} r={sh[3]} fill={c.red} opacity={0.45} stroke={c.red} strokeWidth={3} />)}
+          : sh[0] === 'c'
+            ? <Circle key={i} cx={sh[1]} cy={sh[2]} r={sh[3]} fill={c.red} opacity={0.45} stroke={c.red} strokeWidth={3} />
+            : <Path key={i} d={sh[1].map(([x, y], j) => `${j ? 'L' : 'M'}${x},${y}`).join(' ')} stroke={c.red} strokeWidth={sh[2]} strokeLinecap="round" strokeLinejoin="round" fill="none" opacity={0.6} />)}
       </Svg>
     </View>
   );
