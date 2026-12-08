@@ -54,8 +54,8 @@ function tulQs(): Question[] {
   const cNames = colour.map((t) => tn(t.name)), cMoves = colour.map((t) => num(t.moves!));
   colour.forEach((t, i) => {
     const name = tn(t.name), id = 'tul.' + t.name.toLowerCase();
-    const fact = L(`${name.uk} — ${t.moves} рухів, ${t.level} гуп.`, `${t.name} has ${t.moves} movements and belongs to ${t.level} gup.`);
-    out.push(q(id + '.gup', t.level, 'tul', L(`Який туль вивчає учень ${t.level} гупу?`, `Which pattern is learned at ${t.level} gup?`), name, wrong(cNames, name, id + 'g'), fact));
+    const fact = L(`${name.uk} — ${t.moves} рухів, ${t.level} куп.`, `${t.name} has ${t.moves} movements and belongs to ${t.level} gup.`);
+    out.push(q(id + '.gup', t.level, 'tul', L(`Який туль вивчає учень ${t.level} купу?`, `Which pattern is learned at ${t.level} gup?`), name, wrong(cNames, name, id + 'g'), fact));
     out.push(q(id + '.by', t.level, 'tul', L(`Який з учнівських тулів має стільки рухів: ${t.moves}?`, `Which colour-belt pattern has ${t.moves} movements?`), name, wrong(cNames, name, id + 'b'), fact));
     if (!hasBase.has(t.name)) out.push(q(id + '.n', t.level, 'tul', L(`Скільки рухів у тулі ${name.uk}?`, `How many movements are in ${t.name}?`), num(t.moves!), wrong(cMoves, num(t.moves!), id + 'n'), fact));
     if (i > 0) {
@@ -94,9 +94,9 @@ function basicsQs(): Question[] {
   const belts = GUPS.map((g) => g.name);
   GUPS.forEach((g) => {
     if (g.gup === 8 || g.gup === 4 || g.gup === 0) return;
-    const label = L(`${g.gup} гупу`, `${g.gup} gup`);
+    const label = L(`${g.gup} купу`, `${g.gup} gup`);
     out.push(q(`belt.${g.gup}`, Math.min(10, g.gup + 1), 'belts', L(`Який пояс відповідає ${label.uk}?`, `Which belt is ${label.en}?`), g.name, wrong(belts, g.name, 'b' + g.gup),
-      L(`${g.gup ? g.gup + ' гуп' : '1 дан'} — ${g.name.uk.toLowerCase()}.`, `${g.gup ? g.gup + ' gup' : '1st dan'} — ${g.name.en.toLowerCase()}.`)));
+      L(`${g.gup ? g.gup + ' куп' : '1 дан'} — ${g.name.uk.toLowerCase()}.`, `${g.gup ? g.gup + ' gup' : '1st dan'} — ${g.name.en.toLowerCase()}.`)));
   });
   const tm = TENETS.map((t) => t.meaning), tk = TENETS.map((t) => t.korean);
   const extraM = [L('Сила', 'Strength'), L('Швидкість', 'Speed'), L('Слухняність', 'Obedience')];

@@ -20,7 +20,7 @@ export const CARDS: Flash[] = [
   ...TENETS.map((t): Flash => ({ id: 'c.' + t.korean.en, deck: 'terms', front: t.korean, back: t.meaning, hangul: HANGUL[t.korean.en], minGup: 9 })),
   ...TULS.filter((t) => t.moves).map((t): Flash => ({
     id: 'c.tul.' + t.name, deck: 'tuls', front: { uk: t.name, en: t.name },
-    back: { uk: `${t.moves} рухів · ${t.level > 0 ? t.level + ' гуп' : -t.level + ' дан'}${t.meaning ? '\n' + t.meaning.uk : ''}`, en: `${t.moves} movements · ${t.level > 0 ? t.level + ' gup' : 'dan ' + -t.level}${t.meaning ? '\n' + t.meaning.en : ''}` },
+    back: { uk: `${t.moves} рухів · ${t.level > 0 ? t.level + ' куп' : -t.level + ' дан'}${t.meaning ? '\n' + t.meaning.uk : ''}`, en: `${t.moves} movements · ${t.level > 0 ? t.level + ' gup' : 'dan ' + -t.level}${t.meaning ? '\n' + t.meaning.en : ''}` },
     minGup: Math.max(0, t.level),
   })),
 ];

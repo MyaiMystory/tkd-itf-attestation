@@ -30,7 +30,7 @@ export default function Reference() {
         <Card key={x.name} style={st.tul}>
           <View style={{ alignItems: 'center', gap: 6, width: 64 }}>
             <Belt gup={g} w={52} h={14} />
-            <Text style={st.lvl}>{x.level > 0 ? `${x.level} ${t({ uk: 'гуп', en: 'gup' })}` : `${-x.level} ${t({ uk: 'дан', en: 'dan' })}`}</Text>
+            <Text style={st.lvl}>{x.level > 0 ? `${x.level} ${t({ uk: 'куп', en: 'gup' })}` : `${-x.level} ${t({ uk: 'дан', en: 'dan' })}`}</Text>
           </View>
           <View style={{ flex: 1, gap: 2 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>

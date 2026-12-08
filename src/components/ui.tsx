@@ -146,7 +146,7 @@ export function Belt({ gup, w = 34, h = 12 }: { gup: number; w?: number; h?: num
     </View>
   );
 }
-export const gupLabel = (g: number, t: (s: { uk: string; en: string }) => string) => g ? `${g} ${t({ uk: 'гуп', en: 'gup' })}` : t({ uk: '1 дан', en: '1 dan' });
+export const gupLabel = (g: number, t: (s: { uk: string; en: string }) => string) => g ? `${g} ${t({ uk: 'куп', en: 'gup' })}` : t({ uk: '1 дан', en: '1 dan' });
 
 /** Segmented control. */
 export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {

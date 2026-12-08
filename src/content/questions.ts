@@ -906,7 +906,7 @@ export const QUESTIONS: Question[] = [
   "minGup": 9,
   "cat": "belts",
   "q": {
-   "uk": "Який пояс відповідає 8 гупу?",
+   "uk": "Який пояс відповідає 8 купу?",
    "en": "Which belt corresponds to 8th gup?"
   },
   "options": [
@@ -928,7 +928,7 @@ export const QUESTIONS: Question[] = [
    }
   ],
   "explain": {
-   "uk": "10 гуп білий, 9 — жовта смужка, 8 — жовтий.",
+   "uk": "10 куп білий, 9 — жовта смужка, 8 — жовтий.",
    "en": "10th gup white, 9th yellow stripe, 8th yellow."
   }
  },
@@ -937,7 +937,7 @@ export const QUESTIONS: Question[] = [
   "minGup": 5,
   "cat": "belts",
   "q": {
-   "uk": "Який пояс відповідає 4 гупу?",
+   "uk": "Який пояс відповідає 4 купу?",
    "en": "Which belt corresponds to 4th gup?"
   },
   "options": [
@@ -959,7 +959,7 @@ export const QUESTIONS: Question[] = [
    }
   ],
   "explain": {
-   "uk": "5 гуп — зелений із синьою смужкою, 4 — синій.",
+   "uk": "5 куп — зелений із синьою смужкою, 4 — синій.",
    "en": "5th gup green/blue stripe, 4th blue."
   }
  },
@@ -1362,7 +1362,7 @@ export const QUESTIONS: Question[] = [
    }
   ],
   "explain": {
-   "uk": "10 гуп: Саджу джиругі (удар) і Саджу макгі (блок).",
+   "uk": "10 куп: Саджу джиругі (удар) і Саджу макгі (блок).",
    "en": "10th gup: Saju jirugi (punch) and Saju makgi (block)."
   }
  },
@@ -1672,7 +1672,7 @@ export const QUESTIONS: Question[] = [
    }
   ],
   "explain": {
-   "uk": "Чунг-Му — 30 рухів (1 гуп).",
+   "uk": "Чунг-Му — 30 рухів (1 куп).",
    "en": "Choong-Moo — 30 movements (1st gup)."
   }
  },
@@ -2137,7 +2137,7 @@ export const QUESTIONS: Question[] = [
    }
   ],
   "explain": {
-   "uk": "Від 1 до 9 дану; 10 гупів кольорових поясів.",
+   "uk": "Від 1 до 9 дану; 10 купів кольорових поясів.",
    "en": "Dan grades 1–9; 10 coloured-belt gups."
   }
  }
