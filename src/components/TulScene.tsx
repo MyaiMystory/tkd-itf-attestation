@@ -3,6 +3,7 @@ import { PanResponder, StyleSheet, View } from 'react-native';
 import * as THREE from 'three';
 import { poseAt, type Key, type Pose } from '../tul/pose';
 import { createAthlete, poseAthlete, setLook, type Region } from './athlete/rig';
+import { exhale } from '../lib/breath';
 import { Canvas, useFrame } from './fiber';
 
 export type BodyPart = Region | null;
@@ -23,6 +24,7 @@ function Athlete({ keys, timeline, orbit, highlight, belt, onTick }: Props) {
   const athlete = useMemo(() => createAthlete(), []);
   const target = useRef(new THREE.Vector3(0, 0.95, 0));
   const lastKey = useRef<Key | null>(null);
+  const breath = useRef<THREE.Mesh>(null);
 
   useEffect(() => {
     setLook(athlete, highlight, belt);
@@ -32,11 +34,29 @@ function Athlete({ keys, timeline, orbit, highlight, belt, onTick }: Props) {
     const tl = timeline.current;
     let ended = false;
     if (tl.playing) {
-      tl.pos = Math.min(keys.length - 1, tl.pos + (Math.min(dt, 0.05) * tl.speed) / 1.15);
+      // real tempo: every movement takes as long as in the reference performance
+      const before = Math.floor(tl.pos);
+      const dur = keys[Math.min(keys.length - 1, before + 1)].dur;
+      tl.pos = Math.min(keys.length - 1, tl.pos + (Math.min(dt, 0.05) * tl.speed) / dur);
       if (tl.pos >= keys.length - 1) { tl.playing = false; ended = true; }
+      const now = Math.floor(tl.pos);
+      if (now > before && keys[now].st !== 'P') exhale(); // technique lands: sharp exhale
     }
     const P: Pose = poseAt(keys, tl.pos);
     poseAthlete(athlete, P);
+    // visible breath: a small puff in front of the mouth right after the impact
+    const puff = breath.current;
+    if (puff) {
+      puff.visible = P.impact > 0;
+      if (puff.visible) {
+        const age = 1 - P.impact, lk = (P.look * Math.PI) / 180;
+        const head = athlete.s.wp[athlete.s.ix.head];
+        const d = 0.13 + 0.22 * age;
+        puff.position.set(head.x + Math.sin(lk) * d, head.y + 0.045, head.z + Math.cos(lk) * d);
+        puff.scale.setScalar(0.5 + 1.6 * age);
+        (puff.material as THREE.MeshBasicMaterial).opacity = 0.55 * P.impact;
+      }
+    }
     // camera: orbit around the athlete (az is relative to the athlete's facing)
     const o = orbit.current;
     if (o.follow) target.current.lerp(new THREE.Vector3(P.pel.x, 0.95, P.pel.z), 0.08);
@@ -53,7 +73,15 @@ function Athlete({ keys, timeline, orbit, highlight, belt, onTick }: Props) {
     }
   });
 
-  return <primitive object={athlete.group} />;
+  return (
+    <group>
+      <primitive object={athlete.group} />
+      <mesh ref={breath} visible={false}>
+        <sphereGeometry args={[0.035, 12, 10]} />
+        <meshBasicMaterial color="#ffffff" transparent opacity={0.5} depthWrite={false} />
+      </mesh>
+    </group>
+  );
 }
 
 function Mat() {

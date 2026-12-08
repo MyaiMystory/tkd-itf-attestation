@@ -6,6 +6,7 @@
  */
 import { Vector3 } from 'three';
 import athlete from '../components/athlete/athleteData';
+import { ARM_CURVE, LEG_CURVE, MEAN_MOVE_SECONDS, WAVE_CURVE, sample } from './rhythm';
 
 export type Foot = 'L' | 'R';
 export type Dir = 'A' | 'B' | 'C' | 'D';
@@ -58,6 +59,8 @@ export interface Key {
   half: boolean;
   h: number;
   spec: MoveSpec | null;
+  /** seconds from the previous impact to this one (real tempo of the pattern) */
+  dur: number;
 }
 
 function hipPos(pel: Vector3, h: number, torso: number, s: number) {
@@ -87,7 +90,7 @@ function makeKey(n: number, spec: MoveSpec | null, mov: Foot | null, feet: Recor
     const rear: Foot = front === 'L' ? 'R' : 'L';
     pel = feet[rear].clone().lerp(feet[front], st === 'W' ? 0.58 : 0.32); // L-stance: 70% on rear leg
   }
-  const k: Key = { n, mov, feet, yaw, th, st, front, tech, arm, torso, pel, half, h: 0, spec };
+  const k: Key = { n, mov, feet, yaw, th, st, front, tech, arm, torso, pel, half, h: 0, spec, dur: n === 1 ? 1.45 : st === 'P' ? 2.6 : MEAN_MOVE_SECONDS };
   k.h = solveHeight(k);
   return k;
 }
@@ -170,19 +173,33 @@ export interface Pose {
   lift: Record<Foot, number>;
   th: number;
   torso: number;
+  /** where the eyes look (degrees): the head turns to the new direction before the body moves */
+  look: number;
   pel: Vector3;
   h: number;
   arms: Record<Foot, ArmT>;
   key: Key;
+  /** 1 at the moment of impact (sharp exhale), fading to 0 over the first part of the hold */
+  impact: number;
 }
 
-/** Pose at timeline position p (0 .. keys.length-1). 78% of each segment moves, the rest holds. */
+const smooth = (t: number) => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x); };
+const BODY_H = DIM.hipY + DIM.neckAboveHip + DIM.headAboveNeck - DIM.ankle;
+
+/**
+ * Pose at timeline position p (0 .. keys.length-1). Integer positions are the moments of impact.
+ * Inside a segment the timing follows the measured rhythm (rhythm.ts): hold with focus, the head turns,
+ * the step with the sine wave, slow chamber of the hands and the snap at the very end.
+ */
 export function poseAt(keys: Key[], p: number): Pose {
   p = Math.max(0, Math.min(keys.length - 1, p));
   let i = Math.floor(p);
   if (i >= keys.length - 1) i = keys.length - 2;
-  const raw = p - i, u = Math.min(1, raw / 0.78), e = ease(u);
+  const raw = p - i;
   const k0 = keys[i], k1 = keys[i + 1];
+  const closing = k1.st === 'P'; // return to the ready posture: calm, no snap
+  const e = closing ? smooth((raw - 0.45) / 0.5) : sample(LEG_CURVE, raw);
+  const a = closing ? e : sample(ARM_CURVE, raw);
   const feet = {} as Record<Foot, Vector3>, yaw = {} as Record<Foot, number>, lift = {} as Record<Foot, number>;
   for (const f of ['L', 'R'] as Foot[]) {
     yaw[f] = lerp(k0.yaw[f], k1.yaw[f], e);
@@ -191,30 +208,41 @@ export function poseAt(keys: Key[], p: number): Pose {
       const stat: Foot = f === 'L' ? 'R' : 'L', p0 = k0.feet[f], p1 = k1.feet[f];
       const mid = k0.feet[stat].clone().lerp(k1.feet[stat], 0.5).add(frame(lerp(k0.th, k1.th, 0.5)).R.multiplyScalar(side(f) * 0.12));
       const c = mid.clone().multiplyScalar(2).sub(p0.clone().add(p1).multiplyScalar(0.5));
-      const a = (1 - e) * (1 - e), b = 2 * (1 - e) * e, cc = e * e;
-      feet[f] = V(p0.x * a + c.x * b + p1.x * cc, 0, p0.z * a + c.z * b + p1.z * cc);
-      lift[f] = 0.07 * Math.sin(Math.PI * e);
+      const w0 = (1 - e) * (1 - e), w1 = 2 * (1 - e) * e, w2 = e * e;
+      feet[f] = V(p0.x * w0 + c.x * w1 + p1.x * w2, 0, p0.z * w0 + c.z * w1 + p1.z * w2);
+      lift[f] = 0.05 * Math.sin(Math.PI * e);
     } else {
       feet[f] = k0.feet[f].clone().lerp(k1.feet[f], e);
       lift[f] = 0;
     }
   }
-  // sine wave: small dip, rise mid-step, drop into the stance
-  const wave = k1.mov ? 0.06 * Math.sin(Math.PI * e) - (u < 0.25 ? 0.02 * Math.sin(Math.PI * Math.min(1, u * 4)) : 0) : 0;
+  const th = lerp(k0.th, k1.th, e);
+  // hips and shoulders stay back and rotate into the technique together with the hands
+  const torso = th + lerp(k0.torso - k0.th, k1.torso - k1.th, a);
+  // the weight stays over the supporting foot while the other one travels
+  let pel = k0.pel.clone().lerp(k1.pel, e);
+  if (k1.mov) {
+    const mv = k1.mov, st: Foot = mv === 'L' ? 'R' : 'L';
+    const frac = (k: Key) => {
+      const d = k.feet[mv].clone().sub(k.feet[st]);
+      return d.lengthSq() < 1e-6 ? 0.5 : k.pel.clone().sub(k.feet[st]).dot(d) / d.lengthSq();
+    };
+    pel = feet[st].clone().lerp(feet[mv], lerp(frac(k0), frac(k1), e));
+  }
+  // sine wave (down, up, down), limited by what the legs can reach
+  let h = lerp(k0.h, k1.h, e) + (closing ? 0 : sample(WAVE_CURVE, raw) * BODY_H * 0.85);
+  for (const f of ['L', 'R'] as Foot[]) {
+    const hp = hipPos(pel, 0, torso, side(f)), an = ankleOf(feet[f], yaw[f]);
+    const dx = Math.hypot(hp.x - an.x, hp.z - an.z), reach = (L_THIGH + L_SHIN) * 0.992;
+    h = Math.min(h, an.y + lift[f] + Math.sqrt(Math.max(0.01, reach * reach - dx * dx)));
+  }
   const A0 = armTargets(k0, false), Ap = armTargets(k1, true), A1 = armTargets(k1, false);
   const arms = {} as Record<Foot, ArmT>;
-  for (const sd of ['L', 'R'] as Foot[]) {
-    const from = A0[sd], mid = Ap[sd], to = A1[sd];
-    if (u < 0.55) { const t = ease(u / 0.55); arms[sd] = { t: from.t.clone().lerp(mid.t, t), p: from.p.clone().lerp(mid.p, t), b: from.b.clone().lerp(mid.b, t) }; }
-    else { const t = ease((u - 0.55) / 0.45); arms[sd] = { t: mid.t.clone().lerp(to.t, t), p: mid.p.clone().lerp(to.p, t), b: mid.b.clone().lerp(to.b, t) }; }
-  }
-  return {
-    feet, yaw, lift,
-    th: lerp(k0.th, k1.th, e),
-    torso: lerp(k0.torso, k1.torso, e),
-    pel: k0.pel.clone().lerp(k1.pel, e),
-    h: lerp(k0.h, k1.h, e) + wave,
-    arms,
-    key: keys[raw >= 0.5 ? i + 1 : i],
-  };
+  const mix = (x: ArmT, y: ArmT, t: number): ArmT => ({ t: x.t.clone().lerp(y.t, t), p: x.p.clone().lerp(y.p, t), b: x.b.clone().lerp(y.b, t) });
+  for (const sd of ['L', 'R'] as Foot[]) arms[sd] = a < 0.55 ? mix(A0[sd], Ap[sd], smooth(a / 0.55)) : mix(Ap[sd], A1[sd], (a - 0.55) / 0.45);
+  // gaze leads: during the hold the head turns towards the next direction (at most ~80 degrees ahead of the body)
+  const lead = smooth((raw - 0.2) / 0.18);
+  let look = lerp(k0.th, k1.th, Math.max(lead, e));
+  look = Math.max(torso - 80, Math.min(torso + 80, look));
+  return { feet, yaw, lift, th, torso, look, pel, h, arms, key: keys[raw >= 0.5 ? i + 1 : i], impact: i > 0 && k0.st !== 'P' ? Math.max(0, 1 - raw / 0.16) : 0 };
 }
