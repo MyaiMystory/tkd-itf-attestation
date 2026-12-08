@@ -1,4 +1,6 @@
 // Schematic illustrations drawn in SVG: the body map, striking/blocking tools of the hand and foot, and stance footprints.
+import type React from 'react';
+import { Image, View } from 'react-native';
 import Svg, { Circle, Ellipse, G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import type { StanceSpec } from '../content/extra';
 import { useTheme } from '../lib/theme';
@@ -7,66 +9,46 @@ import { useTheme } from '../lib/theme';
 
 export const BODY_ZONES = ['Mori', 'Ko', 'Tok', 'Mok', 'Pal', 'Palkup', 'Palmok', 'Son', 'Myong chi', 'Habokbu', 'Dari', 'Murup', 'Bal'] as const;
 
-const SKIN = '#E7B894', SKIN_EDGE = '#C8936C', HAIR = '#2A2A32', BELT = '#16161C';
-const LEG = 'M73,196 L101,196 L99,318 L68,318 C66,280 68,236 73,196 Z';
-const FOOT_F = 'M70,318 L97,318 L97,328 C97,338 92,343 82,343 L62,343 C56,343 56,335 62,332 C67,330 70,326 70,318 Z';
-const SLEEVE = 'M62,72 C50,74 44,84 42,98 L29,172 L50,177 L66,112 Z';
-const HAND_F = 'M30,174 L49,178 C50,188 48,198 40,200 C31,202 26,194 27,186 Z';
-const HEAD = 'M80,30 C80,14 90,8 100,8 C110,8 120,14 120,30 C120,46 110,56 100,56 C90,56 80,46 80,30 Z';
+const SKIN = '#E7B894', SKIN_EDGE = '#C8936C';
 
-/** Front view of an athlete in a dobok; the selected zone is tinted red. */
+/**
+ * Front view of the athlete in a dobok. The picture is a render of the app's own 3D model
+ * (src/components/athlete); zone shapes are placed from the projected bone positions of that render.
+ */
+const BODY_IMG = require('../../assets/atlas/body.png');
+const FIST_IMG: Record<string, number> = {
+  'Ap joomuk': require('../../assets/atlas/fist-ap.png'),
+  'Dung joomuk': require('../../assets/atlas/fist-dung.png'),
+  'Yop joomuk': require('../../assets/atlas/fist-yop.png'),
+};
+
 export function BodyArt({ zone, size = 260 }: { zone?: string | null; size?: number }) {
-  const { c, dark } = useTheme();
-  const dob = dark ? '#E6E6EC' : '#F7F7FA', edge = dark ? '#8C8C99' : '#B4B4C0', hot = c.red;
+  const { c } = useTheme();
+  const hot = c.red, w = size * (1100 / 1600);
   const is = (z: string) => zone === z;
-  const side = (
-    <>
-      <Path d={LEG} fill={dob} stroke={edge} strokeWidth={1.4} strokeLinejoin="round" />
-      <Path d={FOOT_F} fill={SKIN} stroke={SKIN_EDGE} strokeWidth={1.2} strokeLinejoin="round" />
-      <Path d={SLEEVE} fill={dob} stroke={edge} strokeWidth={1.4} strokeLinejoin="round" />
-      <Path d={HAND_F} fill={SKIN} stroke={SKIN_EDGE} strokeWidth={1.2} strokeLinejoin="round" />
-      <Path d="M80,250 C84,254 90,254 94,250" fill="none" stroke={edge} strokeWidth={1} strokeLinecap="round" opacity={0.7} />
-      <Path d="M40,132 C44,136 50,137 55,134" fill="none" stroke={edge} strokeWidth={1} strokeLinecap="round" opacity={0.7} />
-      {is('Pal') ? <><Path d={SLEEVE} fill={hot} opacity={0.55} /><Path d={HAND_F} fill={hot} opacity={0.55} /></> : null}
-      {is('Palmok') ? <Path d="M37,138 L29,172 L50,177 L58,144 Z" fill={hot} opacity={0.6} /> : null}
-      {is('Son') ? <Path d={HAND_F} fill={hot} opacity={0.7} /> : null}
-      {is('Palkup') ? <Circle cx={47} cy={134} r={11} fill={hot} /> : null}
-      {is('Dari') ? <><Path d={LEG} fill={hot} opacity={0.55} /><Path d={FOOT_F} fill={hot} opacity={0.55} /></> : null}
-      {is('Bal') ? <Path d={FOOT_F} fill={hot} opacity={0.75} /> : null}
-      {is('Murup') ? <Circle cx={85} cy={250} r={12} fill={hot} /> : null}
-    </>
+  const both = (fn: (m: (x: number) => number, k: string) => React.ReactNode) => <>{fn((x) => x, 'l')}{fn((x) => 1100 - x, 'r')}</>;
+  const seg = (m: (x: number) => number, k: string, pts: [number, number][], sw: number) => (
+    <Path key={k} d={pts.map(([x, y], i) => `${i ? 'L' : 'M'}${m(x)},${y}`).join(' ')} stroke={hot} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" fill="none" />
   );
   return (
-    <Svg width={size * (200 / 360)} height={size} viewBox="0 0 200 360">
-      <G>{side}</G>
-      <G transform="translate(200 0) scale(-1 1)">{side}</G>
-      {/* neck and jacket */}
-      <Path d="M91,50 L109,50 L110,68 L90,68 Z" fill={SKIN} stroke={SKIN_EDGE} strokeWidth={1.2} />
-      {is('Mok') ? <Path d="M91,52 L109,52 L110,68 L90,68 Z" fill={hot} opacity={0.75} /> : null}
-      <Path d="M88,63 L62,72 C60,110 62,160 60,208 L140,208 C138,160 140,110 138,72 L112,63 L100,84 Z" fill={dob} stroke={edge} strokeWidth={1.4} strokeLinejoin="round" />
-      <Path d="M88,63 L100,84 L112,63 L109,62 L100,76 L91,62 Z" fill={SKIN} stroke={SKIN_EDGE} strokeWidth={1} />
-      <Line x1={100} y1={84} x2={100} y2={148} stroke={edge} strokeWidth={1} opacity={0.7} />
-      <Line x1={100} y1={160} x2={100} y2={208} stroke={edge} strokeWidth={1} opacity={0.7} />
-      {is('Myong chi') ? <Circle cx={100} cy={112} r={9} fill={hot} /> : null}
-      {is('Habokbu') ? <Ellipse cx={100} cy={180} rx={24} ry={13} fill={hot} opacity={0.85} /> : null}
-      {/* belt with knot */}
-      <Rect x={60} y={148} width={80} height={11} rx={2} fill={BELT} />
-      <Path d="M96,158 L88,192 L96,194 L102,160 Z" fill={BELT} />
-      <Path d="M104,158 L112,192 L104,194 L98,160 Z" fill={BELT} />
-      <Rect x={93} y={146} width={14} height={15} rx={4} fill={BELT} stroke={dob} strokeWidth={1} />
-      {/* head */}
-      <Ellipse cx={78} cy={34} rx={4} ry={6} fill={SKIN} stroke={SKIN_EDGE} strokeWidth={1} />
-      <Ellipse cx={122} cy={34} rx={4} ry={6} fill={SKIN} stroke={SKIN_EDGE} strokeWidth={1} />
-      <Path d={HEAD} fill={SKIN} stroke={SKIN_EDGE} strokeWidth={1.2} />
-      <Path d="M79,30 C77,12 90,4 100,4 C110,4 123,12 121,30 C118,22 112,17 100,17 C88,17 82,22 79,30 Z" fill={HAIR} />
-      <Circle cx={92} cy={32} r={1.8} fill={HAIR} />
-      <Circle cx={108} cy={32} r={1.8} fill={HAIR} />
-      <Path d="M99,35 L98,41 L101,41" fill="none" stroke={SKIN_EDGE} strokeWidth={1.2} strokeLinecap="round" strokeLinejoin="round" />
-      <Path d="M95,47 C98,48.5 102,48.5 105,47" fill="none" stroke={SKIN_EDGE} strokeWidth={1.2} strokeLinecap="round" />
-      {is('Mori') ? <Path d="M79,30 C77,12 90,4 100,4 C110,4 123,12 121,30 C120,46 110,56 100,56 C90,56 80,46 79,30 Z" fill={hot} opacity={0.55} /> : null}
-      {is('Ko') ? <Circle cx={99.5} cy={39} r={5} fill={hot} /> : null}
-      {is('Tok') ? <Ellipse cx={100} cy={53} rx={9} ry={4.5} fill={hot} /> : null}
-    </Svg>
+    <View style={{ width: w, height: size }}>
+      <Image source={BODY_IMG} style={{ width: w, height: size }} resizeMode="contain" />
+      <Svg width={w} height={size} viewBox="0 0 1100 1600" style={{ position: 'absolute', left: 0, top: 0 }} opacity={0.5}>
+        {is('Mori') ? <Ellipse cx={550} cy={122} rx={78} ry={96} fill={hot} /> : null}
+        {is('Ko') ? <Circle cx={550} cy={170} r={20} fill={hot} /> : null}
+        {is('Tok') ? <Ellipse cx={550} cy={222} rx={34} ry={16} fill={hot} /> : null}
+        {is('Mok') ? <Ellipse cx={550} cy={243} rx={42} ry={24} fill={hot} /> : null}
+        {is('Myong chi') ? <Circle cx={550} cy={540} r={36} fill={hot} /> : null}
+        {is('Habokbu') ? <Ellipse cx={550} cy={735} rx={80} ry={40} fill={hot} /> : null}
+        {is('Pal') ? both((m, k) => seg(m, k, [[720, 356], [864, 521], [1055, 690]], 84)) : null}
+        {is('Palmok') ? both((m, k) => seg(m, k, [[885, 540], [975, 610]], 72)) : null}
+        {is('Palkup') ? both((m, k) => <Circle key={k} cx={m(858)} cy={518} r={44} fill={hot} />) : null}
+        {is('Son') ? both((m, k) => <Circle key={k} cx={m(1052)} cy={688} r={46} fill={hot} />) : null}
+        {is('Dari') ? both((m, k) => seg(m, k, [[644, 800], [682, 1124], [716, 1480]], 120)) : null}
+        {is('Murup') ? both((m, k) => <Circle key={k} cx={m(682)} cy={1124} r={56} fill={hot} />) : null}
+        {is('Bal') ? both((m, k) => <Ellipse key={k} cx={m(722)} cy={1535} rx={56} ry={44} fill={hot} />) : null}
+      </Svg>
+    </View>
   );
 }
 
@@ -90,22 +72,7 @@ export function ToolArt({ zone, size = 120 }: { zone: string; size?: number }) {
   const base = SKIN, hot = c.red, edge = SKIN_EDGE;
   const kind = TOOL_KIND[zone] ?? 'hand';
   if (kind === 'body') return <BodyArt zone={zone} size={size} />;
-  if (kind === 'fist') {
-    // Clenched fist seen from the thumb side, knuckles pointing right.
-    return (
-      <Svg width={size} height={size * 0.75} viewBox="0 0 160 120">
-        <Path d="M0,48 L46,45 C60,43 76,33 92,25 C100,21 112,19 122,21 C129,22 133,27 133,34 L132,78 C132,86 127,91 119,92 L70,96 C58,97 50,92 47,86 L0,88 Z" fill={base} stroke={edge} strokeWidth={1.6} strokeLinejoin="round" />
-        <Path d="M116,22 C113,34 113,48 114,62" fill="none" stroke={edge} strokeWidth={1.3} strokeLinecap="round" />
-        <Path d="M132,76 C124,80 112,82 100,84 C96,88 96,92 98,94" fill="none" stroke={edge} strokeWidth={1.3} strokeLinecap="round" />
-        <Path d="M46,70 C48,58 60,50 74,52 C86,54 96,58 108,60 C118,62 127,64 128,71 C129,78 122,82 114,81 C100,80 88,80 76,84 C62,88 46,84 46,70 Z" fill={base} stroke={edge} strokeWidth={1.6} strokeLinejoin="round" />
-        <Path d="M113,64 C120,65 124,68 124,72 C124,76 119,77 113,76 Z" fill="#FFFFFF" stroke={edge} strokeWidth={1} strokeLinejoin="round" opacity={0.85} />
-        <Path d="M92,60 C94,66 94,74 91,80" fill="none" stroke={edge} strokeWidth={1} strokeLinecap="round" opacity={0.6} />
-        {zone === 'Ap joomuk' ? <Line x1={135} y1={30} x2={134} y2={58} stroke={hot} strokeWidth={8} strokeLinecap="round" /> : null}
-        {zone === 'Dung joomuk' ? <Path d="M94,22 C104,17 118,16 128,20" fill="none" stroke={hot} strokeWidth={8} strokeLinecap="round" /> : null}
-        {zone === 'Yop joomuk' ? <Line x1={64} y1={99} x2={116} y2={95} stroke={hot} strokeWidth={8} strokeLinecap="round" /> : null}
-      </Svg>
-    );
-  }
+  if (kind === 'fist') return <Image source={FIST_IMG[zone]} style={{ width: size * 1.25, height: size * 0.94 }} resizeMode="contain" />;
   if (kind === 'hand') {
     const fingers: [number, number, number][] = [[48, 26, 15], [65, 14, 15], [82, 22, 15], [99, 42, 14]]; // x, top y, width (index → little)
     return (
@@ -141,7 +108,7 @@ export function ToolArt({ zone, size = 120 }: { zone: string; size?: number }) {
 }
 /** Caption for the drawing, so the viewer knows which side they are looking at. */
 export const toolView = (zone: string) => ({
-  fist: { uk: 'кулак, вид збоку', en: 'fist, side view' },
+  fist: { uk: 'кулак', en: 'fist' },
   hand: { uk: 'долоня', en: 'palm side' },
   sole: { uk: 'підошва', en: 'sole' },
   top: { uk: 'стопа зверху', en: 'top of the foot' },
