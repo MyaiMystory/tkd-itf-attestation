@@ -41,10 +41,11 @@ function termQs(list: XTerm[], reverse: boolean): Question[] {
 /* ── patterns ── */
 const colour = TULS.filter((t) => t.level > 0 && t.moves);
 const dans = TULS.filter((t) => t.level < 0);
-const UK_TUL: Record<string, string> = {
+export const UK_TUL: Record<string, string> = {
+  'Saju Jirugi': 'Саджу Джіругі', 'Saju Makgi': 'Саджу Макгі',
   'Chon-Ji': 'Чон-Джі', 'Dan-Gun': 'Дан-Гун', 'Do-San': 'До-Сан', 'Won-Hyo': 'Вон-Хьо', 'Yul-Gok': 'Юль-Гок', 'Joong-Gun': 'Джунг-Гун', 'Toi-Gye': 'Тої-Ге', 'Hwa-Rang': 'Хва-Ранг', 'Choong-Moo': 'Чунг-Му',
   'Kwang-Gae': 'Кванг-Ге', 'Po-Eun': 'По-Ин', 'Gae-Baek': 'Ге-Бек', 'Eui-Am': 'Ий-Ам', 'Choong-Jang': 'Чунг-Джанг', Juche: 'Чучхе', 'Sam-Il': 'Сам-Іль', 'Yoo-Sin': 'Ю-Сін', 'Choi-Yong': 'Чхве-Йонг',
-  'Yon-Gae': 'Йон-Ге', 'Ul-Ji': 'Иль-Джі', 'Moon-Moo': 'Мун-Му', 'So-San': 'Со-Сан', 'Se-Jong': 'Се-Джонг', 'Tong-Il': 'Тонг-Іль',
+  'Yon-Gae': 'Йон-Ге', 'Ul-Ji': 'Ул-Джі', 'Moon-Moo': 'Мун-Му', 'So-San': 'Со-Сан', 'Se-Jong': 'Се-Джонг', 'Tong-Il': 'Тонг-Іль',
 };
 const tn = (name: string) => L(UK_TUL[name] ?? name, name);
 const hasBase = new Set(['Chon-Ji', 'Dan-Gun', 'Choong-Moo']); // "how many moves" already hand-written for these

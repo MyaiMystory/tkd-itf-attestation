@@ -1,3 +1,5 @@
+import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
+import { VOICE_CLIPS } from '../content/voiceClips';
 import * as Speech from 'expo-speech';
 import type { Lang } from '../content/types';
 import { classify, type MoveInfo, type Topic } from '../tul/describe';
@@ -38,14 +40,47 @@ export async function ask(opts: { question: string; topic?: Topic | null; info: 
   return { text: offlineAnswer(opts.info, topic, opts.lang, opts.n), source: 'offline' };
 }
 
-export function speak(text: string, lang: Lang) {
+export async function speak(text: string, lang: Lang) {
   Speech.stop();
+  await ensureAudio();
   Speech.speak(text, { language: lang === 'uk' ? 'uk-UA' : 'en-US', rate: 1.0 });
 }
-export const stopSpeaking = () => Speech.stop();
+export const stopSpeaking = () => { Speech.stop(); try { clip?.pause(); } catch { /* already released */ } };
 
-/** Pronounce a Korean term. Uses hangul when we have it, so the system Korean voice reads it properly. */
-export function speakKorean(text: string) {
-  Speech.stop();
-  Speech.speak(text, { language: 'ko-KR', rate: 0.8 });
+let audioReady: Promise<void> | null = null;
+/** iOS mutes speech when the ring switch is off unless the audio session plays in silent mode. */
+const ensureAudio = () => (audioReady ??= setAudioModeAsync({ playsInSilentMode: true }).catch(() => {}));
+
+let koVoice: Promise<string | undefined> | null = null;
+/** Best installed Korean voice: an "Enhanced"/premium one if the user has downloaded it, else the default. */
+const pickKoreanVoice = () => (koVoice ??= Speech.getAvailableVoicesAsync()
+  .then((vs) => {
+    const ko = vs.filter((v) => v.language?.toLowerCase().replace('_', '-').startsWith('ko'));
+    return (ko.find((v) => v.quality === Speech.VoiceQuality.Enhanced) ?? ko[0])?.identifier;
+  })
+  .catch(() => undefined));
+
+/** Pronounce a Korean term slowly and clearly. Uses hangul when we have it, so the system Korean voice reads it properly. */
+export type KoVoice = 'f' | 'm' | 'system';
+let koVoicePref: KoVoice = 'f';
+/** Chosen in settings: recorded female/male voice, or the phone's own Korean voice. */
+export const setKoreanVoice = (v: KoVoice) => { koVoicePref = v; };
+let clip: AudioPlayer | null = null;
+
+export async function speakKorean(text: string) {
+  stopSpeaking();
+  const rec = koVoicePref !== 'system' ? VOICE_CLIPS[text]?.[koVoicePref] : undefined;
+  if (rec) {
+    await ensureAudio();
+    try {
+      clip?.remove();
+      clip = createAudioPlayer(rec);
+      clip.play();
+      return;
+    } catch {
+      // fall back to the system voice below
+    }
+  }
+  const [, voice] = await Promise.all([ensureAudio(), pickKoreanVoice()]);
+  Speech.speak(text, { language: 'ko-KR', voice, rate: 0.6, pitch: 1.0 });
 }
