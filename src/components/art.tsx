@@ -1,9 +1,46 @@
 // Schematic illustrations drawn in SVG: the body map, striking/blocking tools of the hand and foot, and stance footprints.
 import type React from 'react';
 import { Image, View } from 'react-native';
-import Svg, { Circle, Ellipse, G, Image as SvgImage, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, Defs, Ellipse, G, Image as SvgImage, Line, Mask, Path, Rect, Text as SvgText } from 'react-native-svg';
 import type { StanceSpec } from '../content/extra';
 import { useTheme } from '../lib/theme';
+
+
+/* ───────────── highlight markers ───────────── */
+
+type Shape = ['e', number, number, number, number] | ['c', number, number, number] | ['l', number[][], number];
+const pathD = (pts: number[][]) => pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x},${y}`).join(' ');
+let maskSeq = 0;
+/**
+ * Every highlight in the Atlas uses this one style: a soft translucent fill with a crisp outline of the same
+ * on-screen width. `px` = image units per screen pixel, so outlines look identical at any image size.
+ * Strokes along an edge ('l') are drawn as capsules: outer stroke minus inner stroke via a mask gives the outline.
+ */
+function Markers({ shapes, px, color, vw, vh }: { shapes: Shape[]; px: number; color: string; vw: number; vh: number }) {
+  const t = 2.2 * px, fillOp = 0.28;
+  const id = `mk${maskSeq++}`;
+  const lines = shapes.filter((s): s is ['l', number[][], number] => s[0] === 'l');
+  return (
+    <>
+      {lines.length ? (
+        <Defs>
+          <Mask id={id} x={0} y={0} width={vw} height={vh} maskUnits="userSpaceOnUse">
+            <Rect x={0} y={0} width={vw} height={vh} fill="#fff" />
+            {lines.map((l, i) => <Path key={i} d={pathD(l[1])} stroke="#000" strokeWidth={l[2]} strokeLinecap="round" strokeLinejoin="round" fill="none" />)}
+          </Mask>
+        </Defs>
+      ) : null}
+      {shapes.map((sh, i) => sh[0] === 'e'
+        ? <G key={i}><Ellipse cx={sh[1]} cy={sh[2]} rx={sh[3]} ry={sh[4]} fill={color} fillOpacity={fillOp} stroke={color} strokeWidth={t} /></G>
+        : sh[0] === 'c'
+          ? <G key={i}><Circle cx={sh[1]} cy={sh[2]} r={sh[3]} fill={color} fillOpacity={fillOp} stroke={color} strokeWidth={t} /></G>
+          : <G key={i}>
+              <Path d={pathD(sh[1])} stroke={color} strokeOpacity={fillOp} strokeWidth={sh[2]} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+              <Path d={pathD(sh[1])} stroke={color} strokeWidth={sh[2] + 2 * t} strokeLinecap="round" strokeLinejoin="round" fill="none" mask={`url(#${id})`} />
+            </G>)}
+    </>
+  );
+}
 
 /* ───────────── whole body ───────────── */
 
@@ -13,32 +50,35 @@ export const BODY_ZONES = ['Mori', 'Ko', 'Tok', 'Mok', 'Pal', 'Palkup', 'Palmok'
 /** Front view of the athlete in dobok, FLUX 1.1 pro illustration in the same style as the hand/foot art. */
 const BODY_IMG = require('../../assets/atlas/body.png');
 
-// Coordinates are in the illustration's pixels (275 × 640); left/right pairs are listed explicitly.
+const BODY_SHAPES: Record<string, Shape[]> = {
+  Mori: [['e', 122, 47, 32, 44]],
+  Ko: [['c', 122, 63, 6]],
+  Tok: [['e', 122, 86, 12, 6]],
+  Mok: [['e', 122, 100, 16, 7]],
+  'Myong chi': [['c', 124, 212, 13]],
+  Habokbu: [['e', 126, 305, 34, 14]],
+  Pal: [['l', [[48, 150], [38, 225], [40, 298]], 28], ['l', [[200, 150], [212, 225], [208, 298]], 28]],
+  Palkup: [['c', 38, 228, 15], ['c', 212, 228, 15]],
+  Palmok: [['l', [[42, 302], [50, 318]], 20], ['l', [[205, 302], [198, 318]], 20]],
+  Son: [['c', 56, 336, 18], ['c', 193, 340, 18]],
+  Dari: [['l', [[88, 365], [76, 470], [62, 590]], 44], ['l', [[160, 365], [174, 470], [190, 590]], 44]],
+  Murup: [['c', 77, 462, 18], ['c', 173, 462, 18]],
+  Bal: [['e', 57, 622, 26, 11], ['e', 198, 622, 26, 11]],
+};
+
+// Coordinates are in the illustration's pixels (275 × 640).
 export function BodyArt({ zone, size = 260 }: { zone?: string | null; size?: number }) {
   const { c } = useTheme();
-  const hot = c.red, w = size * (275 / 640);
-  const is = (z: string) => zone === z;
-  const line = (k: string, pts: number[][], sw: number) => (
-    <Path key={k} d={pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x},${y}`).join(' ')} stroke={hot} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-  );
+  const w = size * (275 / 640);
+  const shapes = zone ? BODY_SHAPES[zone] : undefined;
   return (
     <View style={{ width: w, height: size, borderRadius: 18, overflow: 'hidden', backgroundColor: '#fff' }}>
       <Image source={BODY_IMG} style={{ width: w, height: size }} resizeMode="contain" />
-      <Svg width={w} height={size} viewBox="0 0 275 640" style={{ position: 'absolute', left: 0, top: 0 }} opacity={0.5}>
-        {is('Mori') ? <Ellipse cx={122} cy={47} rx={32} ry={44} fill={hot} /> : null}
-        {is('Ko') ? <Circle cx={122} cy={63} r={6} fill={hot} /> : null}
-        {is('Tok') ? <Ellipse cx={122} cy={86} rx={12} ry={6} fill={hot} /> : null}
-        {is('Mok') ? <Ellipse cx={122} cy={100} rx={16} ry={7} fill={hot} /> : null}
-        {is('Myong chi') ? <Circle cx={124} cy={212} r={13} fill={hot} /> : null}
-        {is('Habokbu') ? <Ellipse cx={126} cy={305} rx={34} ry={14} fill={hot} /> : null}
-        {is('Pal') ? <>{line('a', [[48, 150], [38, 225], [40, 298]], 28)}{line('b', [[200, 150], [212, 225], [208, 298]], 28)}</> : null}
-        {is('Palkup') ? <><Circle cx={38} cy={228} r={15} fill={hot} /><Circle cx={212} cy={228} r={15} fill={hot} /></> : null}
-        {is('Palmok') ? <>{line('a', [[42, 302], [50, 318]], 20)}{line('b', [[205, 302], [198, 318]], 20)}</> : null}
-        {is('Son') ? <><Circle cx={56} cy={336} r={18} fill={hot} /><Circle cx={193} cy={340} r={18} fill={hot} /></> : null}
-        {is('Dari') ? <>{line('a', [[88, 365], [76, 470], [62, 590]], 44)}{line('b', [[160, 365], [174, 470], [190, 590]], 44)}</> : null}
-        {is('Murup') ? <><Circle cx={77} cy={462} r={18} fill={hot} /><Circle cx={173} cy={462} r={18} fill={hot} /></> : null}
-        {is('Bal') ? <><Ellipse cx={57} cy={622} rx={26} ry={11} fill={hot} /><Ellipse cx={198} cy={622} rx={26} ry={11} fill={hot} /></> : null}
-      </Svg>
+      {shapes ? (
+        <Svg width={w} height={size} viewBox="0 0 275 640" style={{ position: 'absolute', left: 0, top: 0 }}>
+          <Markers shapes={shapes} px={640 / size} color={c.red} vw={275} vh={640} />
+        </Svg>
+      ) : null}
     </View>
   );
 }
@@ -80,12 +120,11 @@ const ILL = {
   forearm: require('../../assets/atlas/forearm.png'), sole: require('../../assets/atlas/sole.png'), footTop: require('../../assets/atlas/foot-top.png'),
   heel: require('../../assets/atlas/heel.png'),
 };
-type Shape = ['e', number, number, number, number] | ['c', number, number, number] | ['l', number[][], number];
 const H = ['hand', 410, 640] as const, S = ['sole', 268, 640] as const, A = ['forearm', 640, 324] as const;
 const ILL_TOOL: Record<string, [keyof typeof ILL, number, number, Shape[]]> = {
   'Ap joomuk': ['fistFront', 640, 572, [['e', 365, 80, 58, 42], ['e', 492, 115, 52, 42]]],
   'Dung joomuk': ['fistSide', 487, 371, [['e', 292, 42, 58, 24]]],
-  'Yop joomuk': ['fistSide', 487, 371, [['l', [[225, 330], [300, 345], [372, 322]], 20]]],
+  'Yop joomuk': ['fistSide', 487, 371, [['l', [[178, 312], [252, 333], [326, 346]], 26]]],
   Sonkal: [...H, [['l', [[346, 290], [340, 385], [318, 470]], 20]]],
   'Sonkal dung': [...H, [['l', [[124, 245], [112, 300], [102, 345]], 18]]],
   'Sun sonkut': [...H, [['c', 125, 55, 20], ['c', 222, 26, 20], ['c', 304, 52, 20]]],
@@ -113,11 +152,7 @@ function IllTool({ zone, size }: { zone: string; size: number }) {
     <View style={{ width: w, height: h }}>
       <Image source={ILL[img]} style={{ width: w, height: h }} />
       <Svg width={w} height={h} viewBox={`0 0 ${iw} ${ih}`} style={{ position: 'absolute', left: 0, top: 0 }}>
-        {shapes.map((sh, i) => sh[0] === 'e'
-          ? <Ellipse key={i} cx={sh[1]} cy={sh[2]} rx={sh[3]} ry={sh[4]} fill={c.red} opacity={0.5} stroke={c.red} strokeWidth={3} />
-          : sh[0] === 'c'
-            ? <Circle key={i} cx={sh[1]} cy={sh[2]} r={sh[3]} fill={c.red} opacity={0.5} stroke={c.red} strokeWidth={3} />
-            : <Path key={i} d={sh[1].map(([x, y], j) => `${j ? 'L' : 'M'}${x},${y}`).join(' ')} stroke={c.red} strokeWidth={sh[2]} strokeLinecap="round" strokeLinejoin="round" fill="none" opacity={0.6} />)}
+        <Markers shapes={shapes} px={iw / w} color={c.red} vw={iw} vh={ih} />
       </Svg>
     </View>
   );
