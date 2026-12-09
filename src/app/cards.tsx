@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -54,6 +54,9 @@ export default function Cards() {
   answerRef.current = answer;
   const pan = useMemo(() => PanResponder.create({
     onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy),
+    // Claim horizontal drags before the navigator does: a right swipe means "know it", not "go back".
+    onMoveShouldSetPanResponderCapture: (_, g) => Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy),
+    onPanResponderTerminationRequest: () => false,
     onPanResponderMove: (_, g) => x.setValue(g.dx),
     onPanResponderRelease: (_, g) => {
       if (g.dx > 90) answerRef.current(true);
@@ -73,6 +76,8 @@ export default function Cards() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top, paddingBottom: insets.bottom + 16 }}>
+      {/* iOS lets a right swipe anywhere pop the screen; here right swipe = "know it", so the back gesture is off (use ✕). */}
+      <Stack.Screen options={{ gestureEnabled: false, fullScreenGestureEnabled: false }} />
       <View style={st.top}>
         <Press onPress={() => router.back()} style={st.x} accessibilityLabel={t({ uk: 'Закрити', en: 'Close' })}><Icon name="close" size={26} color={c.mute} /></Press>
         <View style={{ flex: 1 }}><ProgressBar value={queue?.length ? Math.min(1, i / queue.length) : 0} height={14} color={c.blue} track={c.bg2} /></View>
@@ -107,11 +112,11 @@ export default function Cards() {
                 </Press>
               </View>}
               <Animated.View pointerEvents="none" style={[st.stamp, { borderColor: c.ok, right: 20, opacity: x.interpolate({ inputRange: [0, 90], outputRange: [0, 1], extrapolate: 'clamp' }) }]}><Text style={[st.stampT, { color: c.ok }]}>{t({ uk: 'ЗНАЮ', en: 'KNOW' })}</Text></Animated.View>
-              <Animated.View pointerEvents="none" style={[st.stamp, { borderColor: c.red, left: 20, opacity: x.interpolate({ inputRange: [-90, 0], outputRange: [1, 0], extrapolate: 'clamp' }) }]}><Text style={[st.stampT, { color: c.red }]}>{t({ uk: 'ЩЕ ВЧУ', en: 'AGAIN' })}</Text></Animated.View>
+              <Animated.View pointerEvents="none" style={[st.stamp, { borderColor: c.red, left: 20, opacity: x.interpolate({ inputRange: [-90, 0], outputRange: [1, 0], extrapolate: 'clamp' }) }]}><Text style={[st.stampT, { color: c.red }]}>{t({ uk: 'ЩЕ ВИВЧАЮ', en: 'AGAIN' })}</Text></Animated.View>
             </Animated.View>
           </View>
           <View style={st.btns}>
-            <Press onPress={() => answer(false)} style={[st.btn, { backgroundColor: c.redSoft }]}><Icon name="refresh" size={20} color={c.red} /><Text style={[st.btnT, { color: c.red }]}>{t({ uk: 'Ще вчу', en: 'Again' })}</Text></Press>
+            <Press onPress={() => answer(false)} style={[st.btn, { backgroundColor: c.redSoft }]}><Icon name="refresh" size={20} color={c.red} /><Text style={[st.btnT, { color: c.red }]}>{t({ uk: 'Ще вивчаю', en: 'Again' })}</Text></Press>
             <Press onPress={() => answer(true)} style={[st.btn, { backgroundColor: c.okSoft }]}><Icon name="checkmark" size={20} color={c.ok} /><Text style={[st.btnT, { color: c.ok }]}>{t({ uk: 'Знаю', en: 'I know it' })}</Text></Press>
           </View>
         </>

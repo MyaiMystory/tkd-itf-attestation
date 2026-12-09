@@ -66,21 +66,48 @@ let koVoicePref: KoVoice = 'f';
 /** Chosen in settings: recorded female/male voice, or the phone's own Korean voice. */
 export const setKoreanVoice = (v: KoVoice) => { koVoicePref = v; };
 let clip: AudioPlayer | null = null;
+let seq = 0; // newest request wins when taps come quickly
+// Players are kept per clip (small LRU): re-tapping a term replays instantly instead of reloading the file,
+// which in Expo Go comes over the network from the dev server and made playback miss.
+const players = new Map<number, AudioPlayer>();
+function playerFor(src: number) {
+  let p = players.get(src);
+  if (p) { players.delete(src); players.set(src, p); return p; }
+  p = createAudioPlayer(src);
+  players.set(src, p);
+  if (players.size > 24) { const [k, old] = players.entries().next().value as [number, AudioPlayer]; players.delete(k); if (old !== clip) old.remove(); }
+  return p;
+}
+/** Resolves true once the clip is loaded (or false after `ms`). */
+function whenLoaded(p: AudioPlayer, ms: number) {
+  if (p.isLoaded) return Promise.resolve(true);
+  return new Promise<boolean>((res) => {
+    const t = setTimeout(() => { sub.remove(); res(false); }, ms);
+    const sub = p.addListener('playbackStatusUpdate', (st) => { if (st.isLoaded) { clearTimeout(t); sub.remove(); res(true); } });
+  });
+}
 
 export async function speakKorean(text: string) {
+  const my = ++seq;
   stopSpeaking();
   const rec = koVoicePref !== 'system' ? VOICE_CLIPS[text]?.[koVoicePref] : undefined;
   if (rec) {
     await ensureAudio();
     try {
-      clip?.remove();
-      clip = createAudioPlayer(rec);
-      clip.play();
-      return;
+      const p = playerFor(rec);
+      const ok = await whenLoaded(p, 2500);
+      if (my !== seq) return;
+      if (ok) {
+        clip = p;
+        await p.seekTo(0);
+        p.play();
+        return;
+      }
     } catch {
       // fall back to the system voice below
     }
   }
+  if (my !== seq) return;
   const [, voice] = await Promise.all([ensureAudio(), pickKoreanVoice()]);
   Speech.speak(text, { language: 'ko-KR', voice, rate: 0.6, pitch: 1.0 });
 }
