@@ -11,6 +11,7 @@ import { error as hapticError, success as hapticOk } from '../../lib/feedback';
 import { DAILY_GOAL, EXAM_PASS_XP, levelOf, loadProgress, rankOf, recordAnswer, recordExam, week, xpFor, type Progress } from '../../lib/progress';
 import { loadCards, stats as cardStats } from '../../lib/cards';
 import { buildQuiz, CAT_ICON, EXAM_SECONDS, PASS_PCT, poolFor, starsFor, type QuizItem, type QuizKind } from '../../lib/quiz';
+import { askPermission, planReminders, registerPush } from '../../lib/notify';
 import { useSettings } from '../../lib/settings';
 import { getDuel, profilesByIds, submitDuel, useSocial, type Duel, type Profile as SocialProfile } from '../../lib/social';
 import { Avatar, ShareSheet } from '../../components/social';
@@ -312,6 +313,12 @@ function Result({ run, again, exit, toAtlas }: { run: Run; again: () => void; ex
   const [sharing, setSharing] = useState(false);
   const { me } = useSocial();
   const { gup } = useSettings();
+  const { lang, reminders } = useSettings();
+  // a finished quiz is the natural moment to offer reminders (asked once by the system)
+  useEffect(() => {
+    if (!reminders) return;
+    askPermission().then(async (ok) => { if (!ok) return; planReminders(await loadProgress(), lang, true); if (me) registerPush(lang); }).catch(() => {});
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const mode = run.kind === 'duel' ? t({ uk: 'Дуель', en: 'Duel' }) : run.kind === 'exam' ? t({ uk: 'Екзамен на пояс', en: 'Belt exam' }) : run.kind === 'smart' ? t({ uk: 'Розумні 10', en: 'Smart 10' }) : run.kind === 'quick' ? t({ uk: 'Швидкі 10', en: 'Quick 10' }) : run.kind === 'wrong' ? t({ uk: 'Робота над помилками', en: 'Mistakes review' }) : t(CATEGORIES[run.cat ?? ''] ?? { uk: '', en: '' });
   return (
     <View style={{ flex: 1 }}>
