@@ -1,11 +1,13 @@
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Button, Card, Eyebrow, H, Icon, P, ProgressBar, Ring, Screen, gupLabel, type IconName } from '../../components/ui';
+import { Button, Card, Eyebrow, H, Icon, P, Press, ProgressBar, Ring, Screen, gupLabel, type IconName } from '../../components/ui';
 import { CATEGORIES } from '../../content/reference';
 import { badges, DAILY_GOAL, levelOf, loadProgress, rankOf, resetProgress, week, type Progress } from '../../lib/progress';
 import { CAT_ICON, PASS_PCT } from '../../lib/quiz';
 import { useSettings } from '../../lib/settings';
+import { useSocial } from '../../lib/social';
+import { Avatar, ShareSheet } from '../../components/social';
 import { F, R, shadow, useStyles, useTheme, type Palette } from '../../lib/theme';
 
 export default function ProgressScreen() {
@@ -14,6 +16,9 @@ export default function ProgressScreen() {
   const st = useStyles(mk);
   const [p, setP] = useState<Progress | null>(null);
   const [armed, setArmed] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const { enabled, me, session } = useSocial();
+  const { gup } = useSettings();
   useFocusEffect(useCallback(() => { loadProgress().then(setP); setArmed(false); }, []));
   if (!p) return null;
   const tot = Object.values(p.cat).reduce((a, x) => [a[0] + x[0], a[1] + x[1]], [0, 0]);
@@ -28,7 +33,45 @@ export default function ProgressScreen() {
   const bs = badges(p);
 
   return (
-    <Screen title={t({ uk: 'Прогрес', en: 'Progress' })} subtitle={t({ uk: 'Ваш шлях до наступного поясу', en: 'Your road to the next belt' })}>
+    <Screen title={t({ uk: 'Профіль', en: 'Profile' })} subtitle={t({ uk: 'Ваш шлях до наступного поясу', en: 'Your road to the next belt' })}>
+      {me ? (
+        <View style={st.me}>
+          <Press onPress={() => router.push('/profile-edit')} accessibilityLabel={t({ uk: 'Редагувати профіль', en: 'Edit profile' })}>
+            <Avatar name={me.display_name} url={me.avatar_url} size={72} belt={me.belt} seed={me.username} />
+            <View style={st.meEdit}><Icon name="pencil" size={12} color="#fff" /></View>
+          </Press>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={st.meName} numberOfLines={1}>{me.display_name}</Text>
+            <Text style={st.meSub} numberOfLines={1}>@{me.username}{me.club ? ` · ${me.club}` : ''}</Text>
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+              <Press onPress={() => router.push('/friends')} style={st.mePill}><Icon name="people" size={15} color={c.ink} /><Text style={st.mePillT}>{t({ uk: 'Друзі', en: 'Friends' })}</Text></Press>
+              <Press onPress={() => setSharing(true)} style={st.mePill}><Icon name="share-social" size={15} color={c.ink} /><Text style={st.mePillT}>{t({ uk: 'Поділитись', en: 'Share' })}</Text></Press>
+            </View>
+          </View>
+        </View>
+      ) : enabled ? (
+        <Press onPress={() => router.push(session ? '/profile-edit' : '/auth')} style={st.join}>
+          <View style={st.joinIc}><Icon name="person-add" size={24} color="#fff" /></View>
+          <View style={{ flex: 1 }}>
+            <Text style={st.meName}>{session ? t({ uk: 'Завершіть профіль', en: 'Finish your profile' }) : t({ uk: 'Створіть профіль', en: 'Create a profile' })}</Text>
+            <Text style={st.meSub}>{t({ uk: 'Фото, друзі, тижнева ліга й дуелі', en: 'Photo, friends, weekly league and duels' })}</Text>
+          </View>
+          <Icon name="chevron-forward" size={20} color={c.mute} />
+        </Press>
+      ) : (
+        <Button kind="secondary" icon="share-social" label={t({ uk: 'Поділитись прогресом', en: 'Share progress' })} onPress={() => setSharing(true)} />
+      )}
+      <ShareSheet open={sharing} onClose={() => setSharing(false)}
+        message={t({ uk: `Мій прогрес у «ТКД ITF Атестація»: рівень ${lv.level}, ${p.xp} XP, ${p.days} днів поспіль. Приєднуйся!`, en: `My progress in TKD ITF Grading: level ${lv.level}, ${p.xp} XP, ${p.days}-day streak. Join me!` })}
+        data={{
+          name: me?.display_name ?? t({ uk: 'Таеквондист', en: 'Taekwon-do student' }), username: me?.username, avatar: me?.avatar_url, belt: me?.belt ?? gup,
+          eyebrow: t(rankOf(lv.level)), big: `${t({ uk: 'Рівень', en: 'Level' })} ${lv.level}`, bigSub: `${p.xp} XP · ${Math.round(acc * 100)}% ${t({ uk: 'точність', en: 'accuracy' })}`,
+          stats: [
+            { icon: 'flame', v: String(p.days), l: t({ uk: 'серія днів', en: 'day streak' }) },
+            { icon: 'ribbon', v: String(bs.filter((b) => b.done).length), l: t({ uk: 'досягнень', en: 'badges' }) },
+            { icon: 'checkmark-done', v: String(p.answered), l: t({ uk: 'відповідей', en: 'answers' }) },
+          ],
+        }} />
       <View style={st.hero}>
         <Ring value={lv.frac} size={132} stroke={13} color={c.gold} track="#ffffff24">
           <Text style={st.heroN}>{lv.level}</Text>
@@ -118,7 +161,7 @@ export default function ProgressScreen() {
       <Button kind="ghost" icon={armed ? 'warning' : 'trash-outline'}
         label={armed ? t({ uk: 'Натисніть ще раз для підтвердження', en: 'Tap again to confirm' }) : t({ uk: 'Скинути прогрес', en: 'Reset progress' })}
         onPress={async () => { if (!armed) { setArmed(true); return; } await resetProgress(); setP(await loadProgress()); setArmed(false); }} />
-      <P small mute style={{ textAlign: 'center' }}>{t({ uk: 'Прогрес зберігається лише на цьому пристрої.', en: 'Progress is stored on this device only.' })}</P>
+      <P small mute style={{ textAlign: 'center' }}>{me ? t({ uk: 'XP і серія синхронізуються з лігою. Відповіді зберігаються на цьому пристрої.', en: 'XP and streak sync to the league. Answers are stored on this device.' }) : t({ uk: 'Прогрес зберігається лише на цьому пристрої.', en: 'Progress is stored on this device only.' })}</P>
     </Screen>
   );
 }
@@ -135,6 +178,14 @@ function Mini({ icon, color, v, l }: { icon: IconName; color: string; v: string;
 }
 
 const mk = (c: Palette, dark: boolean) => StyleSheet.create({
+  me: { flexDirection: 'row', alignItems: 'center', gap: 16, backgroundColor: c.card, borderRadius: R.xl, padding: 16, ...shadow(c, dark, 0.6) },
+  meName: { fontFamily: F.display, fontSize: 21, color: c.ink, letterSpacing: -0.6 },
+  meSub: { fontFamily: F.medium, fontSize: 13.5, color: c.mute },
+  meEdit: { position: 'absolute', right: -2, bottom: -2, width: 26, height: 26, borderRadius: 13, backgroundColor: c.red, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: c.card },
+  mePill: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: c.cardAlt, borderRadius: R.pill, paddingHorizontal: 12, minHeight: 34 },
+  mePillT: { fontFamily: F.semi, fontSize: 13, color: c.ink },
+  join: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: c.card, borderRadius: R.lg, padding: 16, ...shadow(c, dark, 0.6) },
+  joinIc: { width: 52, height: 52, borderRadius: 18, backgroundColor: c.blue, alignItems: 'center', justifyContent: 'center' },
   hero: { flexDirection: 'row', alignItems: 'center', gap: 20, backgroundColor: dark ? c.card : '#111116', borderRadius: R.xl, padding: 22 },
   heroN: { fontFamily: F.display, fontSize: 48, lineHeight: 52, color: '#fff', letterSpacing: -2 },
   heroL: { fontFamily: F.medium, fontSize: 12, color: '#ffffff99', marginTop: -4 },

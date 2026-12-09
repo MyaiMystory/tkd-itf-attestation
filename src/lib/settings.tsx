@@ -5,7 +5,7 @@ import { setKoreanVoice, type KoVoice } from './advisor';
 import { load, save } from './storage';
 import type { ThemeMode } from './theme';
 
-interface Stored { lang: Lang; gup: number; voice: boolean; /** read each flashcard aloud when it appears */ cardVoice: boolean; /** Korean pronunciation voice */ koVoice: KoVoice; theme: ThemeMode; /** grading date, YYYY-MM-DD */ examDate: string | null }
+interface Stored { lang: Lang; gup: number; voice: boolean; /** read each flashcard aloud when it appears */ cardVoice: boolean; /** Korean pronunciation voice */ koVoice: KoVoice; theme: ThemeMode; /** grading date, YYYY-MM-DD */ examDate: string | null; /** evening streak reminders */ reminders: boolean }
 interface Settings extends Stored {
   setLang: (l: Lang) => void;
   /** Target gup of the next attestation (0 = 1st dan). */
@@ -15,13 +15,14 @@ interface Settings extends Stored {
   setKoVoice: (v: KoVoice) => void;
   setTheme: (m: ThemeMode) => void;
   setExamDate: (d: string | null) => void;
+  setReminders: (v: boolean) => void;
   t: (s: L10n) => string;
 }
 const Ctx = createContext<Settings | null>(null);
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const deviceLang: Lang = getLocales()[0]?.languageCode === 'en' ? 'en' : 'uk';
-  const [st, setSt] = useState<Stored>({ lang: deviceLang, gup: 9, voice: false, cardVoice: true, koVoice: 'f', theme: 'system', examDate: null });
+  const [st, setSt] = useState<Stored>({ lang: deviceLang, gup: 9, voice: false, cardVoice: true, koVoice: 'f', theme: 'system', examDate: null, reminders: true });
   useEffect(() => {
     load<Partial<Stored>>('settings', {}).then((s) => setSt((cur) => ({ ...cur, ...s, gup: s.gup === 10 ? 9 : s.gup ?? cur.gup })));
   }, []);
@@ -37,6 +38,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       setKoVoice: (koVoice) => set({ koVoice }),
       setTheme: (theme) => set({ theme }),
       setExamDate: (examDate) => set({ examDate }),
+      setReminders: (reminders) => set({ reminders }),
       t: (s) => s[st.lang],
     };
   }, [st]);

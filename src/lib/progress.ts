@@ -25,6 +25,15 @@ export interface Progress {
 }
 const EMPTY: Progress = { cat: {}, wrong: [], exams: [], xp: 0, days: 0, lastDay: null, bestStreak: 0, log: {}, answered: 0, passed: 0, seen: {} };
 
+/** Called after every progress change (the social layer uses it to sync XP to the leagues). */
+type Listener = (p: Progress) => void;
+const listeners = new Set<Listener>();
+export function onProgress(fn: Listener) { listeners.add(fn); return () => { listeners.delete(fn); }; }
+async function saveProgress(p: Progress) {
+  await save('progress', p);
+  listeners.forEach((fn) => { try { fn(p); } catch { /* listener errors never break the quiz */ } });
+}
+
 export const loadProgress = async (): Promise<Progress> => ({ ...EMPTY, ...(await load<Partial<Progress>>('progress', {})) });
 export const resetProgress = () => save('progress', EMPTY);
 
@@ -54,7 +63,7 @@ export async function recordAnswer(id: string, cat: string, ok: boolean, xp = 0,
     p.days = p.lastDay === dayKey(y) ? p.days + 1 : 1;
     p.lastDay = today;
   }
-  await save('progress', p);
+  await saveProgress(p);
 }
 export async function recordExam(gup: number, pct: number, bonusXp = 0): Promise<void> {
   const p = await loadProgress();
@@ -63,7 +72,7 @@ export async function recordExam(gup: number, pct: number, bonusXp = 0): Promise
   if (bonusXp > 0) p.passed += 1;
   const today = dayKey();
   p.log = { ...p.log, [today]: (p.log[today] ?? 0) + bonusXp };
-  await save('progress', p);
+  await saveProgress(p);
 }
 
 /** Level n starts at 50·n·(n−1) XP: 0, 100, 300, 600, 1000… */
@@ -117,5 +126,5 @@ export async function addXp(xp: number): Promise<void> {
     p.days = p.lastDay === dayKey(y) ? p.days + 1 : 1;
     p.lastDay = today;
   }
-  await save('progress', p);
+  await saveProgress(p);
 }

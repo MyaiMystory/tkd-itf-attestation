@@ -12,6 +12,7 @@ import { GUPS } from '../content/reference';
 import { setKoreanVoice, speakKorean, type KoVoice } from '../lib/advisor';
 import { tap } from '../lib/feedback';
 import { loadProgress } from '../lib/progress';
+import { askPermission } from '../lib/notify';
 import { useSettings } from '../lib/settings';
 import { F, R, TAB_SPACE, shadow, useStyles, useTheme, type Palette, type ThemeMode } from '../lib/theme';
 
@@ -311,7 +312,7 @@ export function Sheet({ open, onClose, children, title }: { open: boolean; onClo
 /** Language, theme and the belt you are preparing for. */
 export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const st = useStyles(mk);
-  const { lang, setLang, gup, setGup, theme, setTheme, koVoice, setKoVoice, t } = useSettings();
+  const { lang, setLang, gup, setGup, theme, setTheme, koVoice, setKoVoice, reminders, setReminders, t } = useSettings();
   return (
     <Sheet open={open} onClose={onClose} title={t({ uk: 'Налаштування', en: 'Settings' })}>
       <Eyebrow style={{ marginTop: 6 }}>{t({ uk: 'Готуюсь до атестації на', en: 'Preparing for' })}</Eyebrow>
@@ -327,6 +328,8 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
       <Segmented value={lang} onChange={setLang} options={[['uk', 'Українська'], ['en', 'English']]} />
       <Eyebrow style={{ marginTop: 18 }}>{t({ uk: 'Голос корейської озвучки', en: 'Korean voice' })}</Eyebrow>
       <Segmented<KoVoice> value={koVoice} onChange={(v) => { setKoVoice(v); setKoreanVoice(v); speakKorean('차렷'); }} options={[['f', t({ uk: 'Жіночий', en: 'Female' })], ['m', t({ uk: 'Чоловічий', en: 'Male' })], ['system', t({ uk: 'Системний', en: 'System' })]]} />
+      <Eyebrow style={{ marginTop: 18 }}>{t({ uk: 'Нагадування о 19:00', en: 'Reminder at 7 pm' })}</Eyebrow>
+      <Segmented<'on' | 'off'> value={reminders ? 'on' : 'off'} onChange={(v) => { setReminders(v === 'on'); if (v === 'on') askPermission(); }} options={[['on', t({ uk: 'Увімкнено', en: 'On' })], ['off', t({ uk: 'Вимкнено', en: 'Off' })]]} />
       <Eyebrow style={{ marginTop: 18 }}>{t({ uk: 'Тема', en: 'Theme' })}</Eyebrow>
       <Segmented<ThemeMode> value={theme} onChange={setTheme} options={[['system', t({ uk: 'Авто', en: 'Auto' })], ['light', t({ uk: 'Світла', en: 'Light' })], ['dark', t({ uk: 'Темна', en: 'Dark' })]]} />
     </Sheet>

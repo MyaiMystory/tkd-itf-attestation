@@ -2,9 +2,13 @@ import { Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold, Manrope_800Ext
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SettingsProvider, useSettings } from '../lib/settings';
+import { listenTaps, planReminders, registerPush } from '../lib/notify';
+import { loadProgress, onProgress } from '../lib/progress';
+import { SocialProvider, useSocial } from '../lib/social';
 import { ThemeProvider, useTheme } from '../lib/theme';
 
 function Themed() {
@@ -16,6 +20,19 @@ function Themed() {
     </View>
   );
 }
+/** Evening streak reminders, push registration and notification taps. */
+function Notifications() {
+  const { lang, reminders } = useSettings();
+  const { me } = useSocial();
+  useEffect(() => listenTaps(), []);
+  useEffect(() => {
+    loadProgress().then((p) => planReminders(p, lang, reminders)).catch(() => {});
+    return onProgress((p) => { planReminders(p, lang, reminders).catch(() => {}); });
+  }, [lang, reminders]);
+  useEffect(() => { if (me) registerPush(lang); }, [me?.id, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
+}
+
 function WithTheme() {
   const { theme } = useSettings();
   return <ThemeProvider mode={theme}><Themed /></ThemeProvider>;
@@ -27,7 +44,10 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <SettingsProvider>
-        <WithTheme />
+        <SocialProvider>
+          <WithTheme />
+          <Notifications />
+        </SocialProvider>
       </SettingsProvider>
     </SafeAreaProvider>
   );

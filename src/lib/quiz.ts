@@ -1,7 +1,7 @@
 import { QUESTIONS } from '../content/bank';
 import type { Question } from '../content/types';
 
-export type QuizKind = 'exam' | 'quick' | 'cat' | 'wrong' | 'smart';
+export type QuizKind = 'exam' | 'quick' | 'cat' | 'wrong' | 'smart' | 'duel';
 /** Mock grading: 20 questions in 10 minutes, answers revealed only at the end. */
 export const EXAM_SECONDS = 600;
 export interface QuizItem { q: Question; order: number[] }
@@ -29,12 +29,13 @@ export function readiness(gup: number, seen: Record<string, 0 | 1>) {
   return pool.length ? pool.filter((q) => seen[q.id] === 1).length / pool.length : 0;
 }
 
-export function buildQuiz(kind: QuizKind, gup: number, opts: { cat?: string; wrong?: string[]; seen?: Record<string, 0 | 1> } = {}): QuizItem[] {
+export function buildQuiz(kind: QuizKind, gup: number, opts: { cat?: string; wrong?: string[]; seen?: Record<string, 0 | 1>; /** duel: fixed question ids */ ids?: string[] } = {}): QuizItem[] {
   let pool: Question[];
   if (kind === 'smart') return shuffle(smartPick(gup, opts.seen ?? {})).map((q) => ({ q, order: shuffle(q.options.map((_, i) => i)) }));
   if (kind === 'exam') pool = shuffle(poolFor(gup)).slice(0, 20);
   else if (kind === 'quick') pool = shuffle(poolFor(gup)).slice(0, 10);
   else if (kind === 'cat') pool = shuffle(QUESTIONS.filter((q) => q.cat === opts.cat && q.minGup >= gup)).slice(0, 15);
+  else if (kind === 'duel') { const byId = new Map(QUESTIONS.map((q) => [q.id, q])); pool = (opts.ids ?? []).map((id) => byId.get(id)).filter((q): q is Question => !!q); }
   else { const w = new Set(opts.wrong ?? []); pool = shuffle(QUESTIONS.filter((q) => w.has(q.id))); }
   return pool.map((q) => ({ q, order: shuffle(q.options.map((_, i) => i)) }));
 }
