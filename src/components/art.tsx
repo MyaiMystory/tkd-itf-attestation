@@ -51,32 +51,32 @@ export const BODY_ZONES = ['Mori', 'Ko', 'Tok', 'Mok', 'Pal', 'Palkup', 'Palmok'
 const BODY_IMG = require('../../assets/atlas/body.png');
 
 const BODY_SHAPES: Record<string, Shape[]> = {
-  Mori: [['e', 190, 65, 50, 62]],
-  Ko: [['c', 190, 108, 9]],
-  Tok: [['e', 190, 136, 18, 8]],
-  Mok: [['e', 190, 160, 24, 10]],
-  'Myong chi': [['c', 196, 330, 18]],
-  Habokbu: [['e', 196, 468, 52, 18]],
-  Pal: [['l', [[78, 215], [52, 330], [44, 440]], 50], ['l', [[318, 215], [344, 330], [348, 440]], 50]],
-  Palkup: [['c', 50, 335, 22], ['c', 344, 335, 22]],
-  Palmok: [['l', [[58, 455], [68, 482]], 28], ['l', [[328, 455], [316, 482]], 28]],
-  Son: [['c', 76, 508, 30], ['c', 304, 508, 30]],
-  Dari: [['l', [[138, 560], [112, 700], [96, 850]], 72], ['l', [[262, 560], [284, 700], [296, 850]], 72]],
-  Murup: [['c', 116, 690, 26], ['c', 282, 690, 26]],
-  Bal: [['e', 90, 878, 42, 16], ['e', 296, 878, 42, 16]],
+  Mori: [['e', 122, 47, 32, 44]],
+  Ko: [['c', 122, 63, 6]],
+  Tok: [['e', 122, 86, 12, 6]],
+  Mok: [['e', 122, 100, 16, 7]],
+  'Myong chi': [['c', 124, 212, 13]],
+  Habokbu: [['e', 126, 305, 34, 14]],
+  Pal: [['l', [[48, 150], [38, 225], [40, 298]], 28], ['l', [[200, 150], [212, 225], [208, 298]], 28]],
+  Palkup: [['c', 38, 228, 15], ['c', 212, 228, 15]],
+  Palmok: [['l', [[42, 302], [50, 318]], 20], ['l', [[205, 302], [198, 318]], 20]],
+  Son: [['c', 56, 336, 18], ['c', 193, 340, 18]],
+  Dari: [['l', [[88, 365], [76, 470], [62, 590]], 44], ['l', [[160, 365], [174, 470], [190, 590]], 44]],
+  Murup: [['c', 77, 462, 18], ['c', 173, 462, 18]],
+  Bal: [['e', 57, 622, 26, 11], ['e', 198, 622, 26, 11]],
 };
 
-// Coordinates are in the illustration's pixels (453 × 900).
+// Coordinates are in the illustration's pixels (275 × 640).
 export function BodyArt({ zone, size = 260 }: { zone?: string | null; size?: number }) {
   const { c } = useTheme();
-  const w = size * (453 / 900);
+  const w = size * (275 / 640);
   const shapes = zone ? BODY_SHAPES[zone] : undefined;
   return (
     <View style={{ width: w, height: size, borderRadius: 18, overflow: 'hidden', backgroundColor: '#fff' }}>
       <Image source={BODY_IMG} style={{ width: w, height: size }} resizeMode="contain" />
       {shapes ? (
-        <Svg width={w} height={size} viewBox="0 0 453 900" style={{ position: 'absolute', left: 0, top: 0 }}>
-          <Markers shapes={shapes} px={900 / size} color={c.red} vw={453} vh={900} />
+        <Svg width={w} height={size} viewBox="0 0 275 640" style={{ position: 'absolute', left: 0, top: 0 }}>
+          <Markers shapes={shapes} px={640 / size} color={c.red} vw={275} vh={640} />
         </Svg>
       ) : null}
     </View>
@@ -85,16 +85,16 @@ export function BodyArt({ zone, size = 260 }: { zone?: string | null; size?: num
 
 /** Full-height athlete in each stance (FLUX 1.1 pro). Stances without a correct render fall back to the footprint diagram only. */
 const STANCE_IMG: Record<string, [number, number, number]> = {
-  'Charyot sogi': [require('../../assets/atlas/stances/charyot.png'), 325, 640],
-  'Moa sogi': [require('../../assets/atlas/stances/moa.png'), 321, 640],
-  'Narani sogi': [require('../../assets/atlas/stances/narani.png'), 335, 640],
-  'Annun sogi': [require('../../assets/atlas/stances/annun.png'), 421, 640],
-  'Gunnun sogi': [require('../../assets/atlas/stances/gunnun.png'), 435, 640],
-  'Niunja sogi': [require('../../assets/atlas/stances/niunja.png'), 409, 640],
-  'Gojung sogi': [require('../../assets/atlas/stances/gojung.png'), 399, 640],
-  'Soojik sogi': [require('../../assets/atlas/stances/soojik.png'), 393, 640],
-  'Nachuo sogi': [require('../../assets/atlas/stances/nachuo.png'), 398, 640],
-  'Guburyo sogi': [require('../../assets/atlas/stances/guburyo.png'), 362, 640],
+  'Charyot sogi': [require('../../assets/atlas/stances/charyot.png'), 295, 640],
+  'Moa sogi': [require('../../assets/atlas/stances/moa.png'), 264, 640],
+  'Narani sogi': [require('../../assets/atlas/stances/narani.png'), 277, 640],
+  'Annun sogi': [require('../../assets/atlas/stances/annun.png'), 414, 640],
+  'Gunnun sogi': [require('../../assets/atlas/stances/gunnun.png'), 422, 640],
+  'Niunja sogi': [require('../../assets/atlas/stances/niunja.png'), 402, 640],
+  'Gojung sogi': [require('../../assets/atlas/stances/gojung.png'), 396, 640],
+  'Soojik sogi': [require('../../assets/atlas/stances/soojik.png'), 382, 640],
+  'Nachuo sogi': [require('../../assets/atlas/stances/nachuo.png'), 392, 640],
+  'Guburyo sogi': [require('../../assets/atlas/stances/guburyo.png'), 343, 640],
 };
 export const hasStanceImage = (korean: string) => korean in STANCE_IMG;
 
@@ -118,7 +118,7 @@ export function StanceFigure({ korean, height = 240 }: { korean: string; height?
 const ILL = {
   hand: require('../../assets/atlas/hand.png'), fistFront: require('../../assets/atlas/fist-front.png'), fistSide: require('../../assets/atlas/fist-side.png'),
   forearm: require('../../assets/atlas/forearm.png'), sole: require('../../assets/atlas/sole.png'), footTop: require('../../assets/atlas/foot-top.png'),
-  heel: require('../../assets/atlas/heel.png'), knee: require('../../assets/atlas/knee.png'),
+  heel: require('../../assets/atlas/heel.png'),
 };
 const H = ['hand', 410, 640] as const, S = ['sole', 268, 640] as const, A = ['forearm', 640, 324] as const;
 const ILL_TOOL: Record<string, [keyof typeof ILL, number, number, Shape[]]> = {
@@ -142,7 +142,6 @@ const ILL_TOOL: Record<string, [keyof typeof ILL, number, number, Shape[]]> = {
   Dwitchook: ['heel', 393, 640, [['e', 205, 495, 72, 58]]],
   'Bal dung': ['footTop', 253, 640, [['e', 125, 265, 70, 78]]],
   'Yop bal dung': ['footTop', 253, 640, [['e', 226, 245, 17, 62]]],
-  Murup: ['knee', 399, 640, [['c', 98, 178, 50]]],
 };
 function IllTool({ zone, size }: { zone: string; size: number }) {
   const { c } = useTheme();
@@ -162,14 +161,14 @@ export const SOLE_IMG = ILL.sole;
 
 /* ───────────── hand and foot tools ───────────── */
 
-type Kind = 'fist' | 'hand' | 'arm' | 'sole' | 'heel' | 'top' | 'leg' | 'body';
+type Kind = 'fist' | 'hand' | 'arm' | 'sole' | 'heel' | 'top' | 'body';
 export const TOOL_KIND: Record<string, Kind> = {
   'Ap joomuk': 'fist', 'Dung joomuk': 'fist', 'Yop joomuk': 'fist',
   Sonkal: 'hand', 'Sonkal dung': 'hand', 'Sun sonkut': 'hand', 'Songarak badak': 'hand', Jiap: 'hand', 'Umji batang': 'hand',
   Palmok: 'arm', 'An palmok': 'arm', 'Bakat palmok': 'arm',
   'Ap kumchi': 'sole', 'Dwit kumchi': 'sole', Dwitchook: 'heel', Balkal: 'sole', 'Balkal dung': 'sole', Balkut: 'sole',
   'Bal dung': 'top', 'Yop bal dung': 'top',
-  Murup: 'leg', Palkup: 'body',
+  Palkup: 'body', Murup: 'body',
 };
 
 
@@ -186,7 +185,6 @@ export const toolView = (zone: string) => ({
   heel: { uk: 'п’ята ззаду', en: 'back of the heel' },
   sole: { uk: 'підошва', en: 'sole' },
   top: { uk: 'стопа зверху', en: 'top of the foot' },
-  leg: { uk: 'нога збоку', en: 'leg, side view' },
   body: { uk: 'тіло', en: 'body' },
 }[TOOL_KIND[zone] ?? 'hand']);
 
